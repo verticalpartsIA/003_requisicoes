@@ -5,6 +5,10 @@ linha por entrega — para o contexto completo (logs, causa raiz, decisões),
 os fixes/features mais investigativos linkam para um relatório em
 `docs/reports/`.
 
+## 2026-12-01
+
+- fix(cotação): não era possível salvar 2º/3º fornecedor (M1-000317, M1-000309 — "Campo obrigatório não preenchido"). `syncSuppliers` misturava linhas com `id` (já salvas) e sem `id` (novas) no mesmo `upsert` em lote; o PostgREST enviava `id: null` para as novas → NOT NULL. Agora linhas existentes vão por `upsert` e as novas por `insert`.
+
 ## 2026-11-11
 
 - fix(erro-genérico): causa raiz do "Algo deu errado" ao salvar (Talita, M1 `?edit=`): `NotFoundError: Failed to execute 'removeChild'` — o Edge estava traduzindo a página (o HTML declarava `lang="en"`) e o React perdeu os nós ao fechar o diálogo. Agora `<html lang="pt-BR" translate="no">` + `<meta name="google" content="notranslate">`.
