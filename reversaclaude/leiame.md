@@ -1,0 +1,1 @@
+Nesta pasta você utiliza pra conversar com outra sessão, aqui dentro você posta perguntas, issues, entre outros arquivos que preferir cada um com extensão .md no final

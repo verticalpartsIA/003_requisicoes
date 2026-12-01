@@ -1,0 +1,70 @@
+{
+  "generated_at": "2026-11-29T00:00:00Z",
+  "project_root": "C:/dev/SitesProjetos/01_VP_Requisicoes",
+  "commit": "02e0eab",
+  "languages": [
+    { "name": "TypeScript", "extensions": [".ts", ".tsx"], "file_count": 164 },
+    { "name": "SQL", "extensions": [".sql"], "file_count": 39 },
+    { "name": "JavaScript", "extensions": [".js", ".cjs", ".mjs"], "file_count": 5 },
+    { "name": "Markdown", "extensions": [".md"], "file_count": 23 }
+  ],
+  "primary_language": "TypeScript",
+  "frameworks": [
+    { "name": "TanStack Start", "version": "^1.167.14", "source": "package.json" },
+    { "name": "TanStack Router", "version": "^1.168.0", "source": "package.json" },
+    { "name": "React", "version": "^19.2.0", "source": "package.json" },
+    { "name": "Supabase JS", "version": "^2.105.1", "source": "package.json" },
+    { "name": "Tailwind CSS", "version": "^4.2.1", "source": "package.json" },
+    { "name": "Vite", "version": "^7.3.1", "source": "package.json" },
+    { "name": "Vitest", "version": "^4.1.5", "source": "package.json" },
+    { "name": "jsPDF + html2canvas-pro", "version": "^4.2.1 / ^2.2.1", "source": "package.json" }
+  ],
+  "package_manager": "npm",
+  "entry_points": [
+    { "path": "src/routes/__root.tsx", "type": "app_entry" },
+    { "path": "src/router.tsx", "type": "app_entry" },
+    { "path": "server.js", "type": "server_entry" },
+    { "path": "boot.cjs", "type": "server_entry_fallback" },
+    { "path": "scripts/build.mjs", "type": "build_entry" },
+    { "path": "supabase/functions/sync-omie-stock/index.ts", "type": "edge_function" },
+    { "path": "supabase/functions/sync-omie-purchase-orders/index.ts", "type": "edge_function" },
+    { "path": "supabase/functions/sync-omie-purchase-history/index.ts", "type": "edge_function" },
+    { "path": "supabase/functions/sync-omie-sales-velocity/index.ts", "type": "edge_function" }
+  ],
+  "config_files": [
+    ".env.example", "tsconfig.json", "tsr.config.json", "eslint.config.js",
+    "vite.config.ts", "vitest.config.ts", "components.json", "wrangler.jsonc", "bunfig.toml"
+  ],
+  "ci_cd": [".github/workflows/deploy.yml"],
+  "docker": {},
+  "database_hints": [
+    { "path": "database/", "type": "sql_migrations_001_038" },
+    { "path": "supabase/functions/", "type": "edge_functions" }
+  ],
+  "test_framework": "Vitest",
+  "test_file_count": 21,
+  "modules": [
+    "M1-produtos", "M2-viagens", "M3-servicos", "M4-manutencao", "M5-frete", "M6-locacao",
+    "M7-quadro-comando",
+    "V2-cotacao", "V3-aprovacao", "V4-compra", "V5-recebimento",
+    "auth-e-papeis", "admin", "gestor", "analytics", "logs-e-auditoria", "movimentacoes",
+    "omie-estoque", "whatsapp-e-sla", "pdf", "vpclick", "central-eventos"
+  ],
+  "total_files": 249,
+  "organization_suggestion": {
+    "granularity": "feature",
+    "rationale": "O domínio é um fluxo de negócio (módulos M1-M7 e etapas V2-V5) cortado transversalmente por features em src/features/ e por rotas, sem roteamento HTTP centralizado nem specs BDD.",
+    "signals": [
+      { "type": "feature_folders", "evidence": ["src/features/quotations/", "src/features/approvals/", "src/features/comando/", "src/features/whatsapp/", "src/features/omie/"] },
+      { "type": "file_based_routes", "evidence": ["src/routes/products.tsx", "src/routes/trips.tsx", "src/routes/quoting.tsx", "src/routes/approval.tsx"] }
+    ],
+    "features": [
+      "requisicoes-m1-produtos", "requisicoes-m2-viagens", "requisicoes-m3-servicos",
+      "requisicoes-m4-manutencao", "requisicoes-m5-frete", "requisicoes-m6-locacao",
+      "quadro-comando-m7", "cotacao", "aprovacao", "compra", "recebimento",
+      "autenticacao-e-papeis", "administracao", "gestor-departamento", "analytics",
+      "auditoria-e-logs", "movimentacoes", "estoque-omie", "whatsapp-sla-links-rapidos",
+      "pdf", "vpclick", "central-eventos", "deploy-e-build"
+    ]
+  }
+}

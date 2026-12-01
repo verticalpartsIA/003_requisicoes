@@ -1,0 +1,495 @@
+{
+  "generated_at": "2026-11-29T02:16:26.238Z",
+  "note": "Cobertura parcial (sessão 1 do Arqueólogo). analysis_status: analyzed | partial | pending.",
+  "modules": [
+    {
+      "name": "requisicoes-m1-produtos",
+      "path": "src/routes/products.tsx",
+      "purpose": "Requisição de produtos (estoque Omie ou item novo), multi-itens",
+      "primary_files": [
+        "src/routes/products.tsx",
+        "src/features/requisitions/client.ts",
+        "src/features/requisitions/api.ts"
+      ],
+      "functions": [],
+      "entities": [],
+      "business_rules": [
+        {
+          "description": "M1 nasce em status GESTOR",
+          "location": "src/features/requisitions/client.ts:130",
+          "confidence": "confirmed"
+        },
+        {
+          "description": "Sem trava de quantidade para Estoque (mínimo é piso)",
+          "location": "CHANGELOG #127",
+          "confidence": "confirmed"
+        },
+        {
+          "description": "Edição de ticket REJEITADO só reabre se último log for QUOTATION_RETURNED_FOR_INFO ou APPROVAL_REJECTED",
+          "location": "src/features/requisitions/api.ts",
+          "confidence": "confirmed"
+        }
+      ],
+      "dependencies": [
+        "estoque-omie",
+        "cotacao",
+        "whatsapp-sla-links-rapidos"
+      ],
+      "algorithms": [],
+      "complexity": "high",
+      "analysis_status": "partial"
+    },
+    {
+      "name": "requisicoes-m2-viagens",
+      "path": "src/routes/trips.tsx",
+      "purpose": "Viagens (voo/hotel/carro), cotação e aprovação por item",
+      "primary_files": [
+        "src/routes/trips.tsx"
+      ],
+      "functions": [],
+      "entities": [],
+      "business_rules": [
+        {
+          "description": "Finalidade OBRA exige project_number",
+          "location": "src/routes/trips.tsx:579",
+          "confidence": "confirmed"
+        }
+      ],
+      "dependencies": [
+        "cotacao",
+        "aprovacao"
+      ],
+      "algorithms": [],
+      "complexity": "high",
+      "analysis_status": "partial"
+    },
+    {
+      "name": "requisicoes-m3-servicos",
+      "path": "src/routes/services.tsx",
+      "purpose": "Contratação de serviços",
+      "primary_files": [
+        "src/routes/services.tsx"
+      ],
+      "functions": [],
+      "entities": [],
+      "business_rules": [],
+      "dependencies": [],
+      "algorithms": [],
+      "complexity": "medium",
+      "analysis_status": "partial"
+    },
+    {
+      "name": "requisicoes-m4-manutencao",
+      "path": "src/routes/maintenance.tsx",
+      "purpose": "Manutenção de equipamentos",
+      "primary_files": [
+        "src/routes/maintenance.tsx"
+      ],
+      "functions": [],
+      "entities": [],
+      "business_rules": [],
+      "dependencies": [],
+      "algorithms": [],
+      "complexity": "low",
+      "analysis_status": "partial"
+    },
+    {
+      "name": "requisicoes-m5-frete",
+      "path": "src/routes/freight.tsx",
+      "purpose": "Frete com formulário estruturado",
+      "primary_files": [
+        "src/routes/freight.tsx",
+        "src/lib/m5-freight-summary.ts"
+      ],
+      "functions": [],
+      "entities": [],
+      "business_rules": [],
+      "dependencies": [],
+      "algorithms": [],
+      "complexity": "high",
+      "analysis_status": "partial"
+    },
+    {
+      "name": "requisicoes-m6-locacao",
+      "path": "src/routes/rental.tsx",
+      "purpose": "Locação de equipamentos (ART, norma do cliente)",
+      "primary_files": [
+        "src/routes/rental.tsx"
+      ],
+      "functions": [],
+      "entities": [],
+      "business_rules": [],
+      "dependencies": [],
+      "algorithms": [],
+      "complexity": "medium",
+      "analysis_status": "partial"
+    },
+    {
+      "name": "quadro-comando-m7",
+      "path": "src/features/comando",
+      "purpose": "Especificação de quadro de comando via formulário público por token",
+      "primary_files": [
+        "src/features/comando/api.ts",
+        "src/routes/comando.tsx",
+        "src/routes/pedido-comando.$token.tsx"
+      ],
+      "functions": [],
+      "entities": [],
+      "business_rules": [
+        {
+          "description": "Link expira em 7 dias",
+          "location": "src/features/comando/types.ts",
+          "confidence": "confirmed"
+        },
+        {
+          "description": "Server fns públicas, protegidas só por token",
+          "location": "src/features/comando/api.ts",
+          "confidence": "confirmed"
+        }
+      ],
+      "dependencies": [
+        "whatsapp-sla-links-rapidos",
+        "pdf"
+      ],
+      "algorithms": [],
+      "complexity": "high",
+      "analysis_status": "analyzed"
+    },
+    {
+      "name": "cotacao",
+      "path": "src/features/quotations",
+      "purpose": "V2 — fornecedores, propostas, vencedor, correção de preço, multi-vencedor por item",
+      "primary_files": [
+        "src/features/quotations/client.ts",
+        "src/features/quotations/api.ts",
+        "src/routes/quoting.tsx"
+      ],
+      "functions": [],
+      "entities": [],
+      "business_rules": [
+        {
+          "description": "Alçada calculada pelo preço do vencedor",
+          "location": "src/features/quotations/client.ts:481",
+          "confidence": "confirmed"
+        },
+        {
+          "description": "Re-finalizar usa upsert onConflict requisition_id",
+          "location": "src/features/quotations/client.ts:520",
+          "confidence": "confirmed"
+        }
+      ],
+      "dependencies": [
+        "aprovacao"
+      ],
+      "algorithms": [],
+      "complexity": "high",
+      "analysis_status": "analyzed"
+    },
+    {
+      "name": "aprovacao",
+      "path": "src/features/approvals",
+      "purpose": "V3 — aprovação por alçada, por item, link rápido",
+      "primary_files": [
+        "src/features/approvals/client.ts",
+        "database/031_decide_approval_items_atomic.sql",
+        "database/036_approval_quick_links.sql"
+      ],
+      "functions": [],
+      "entities": [],
+      "business_rules": [
+        {
+          "description": "Decisão por item é atômica (RPC)",
+          "location": "database/031_decide_approval_items_atomic.sql",
+          "confidence": "confirmed"
+        },
+        {
+          "description": "Aprovação decidida só reabre para pending",
+          "location": "database/025_reopen_quotation_correction.sql",
+          "confidence": "confirmed"
+        }
+      ],
+      "dependencies": [
+        "compra"
+      ],
+      "algorithms": [],
+      "complexity": "high",
+      "analysis_status": "analyzed"
+    },
+    {
+      "name": "compra",
+      "path": "src/features/purchases",
+      "purpose": "V4 — confirmação de compra",
+      "primary_files": [
+        "src/features/purchases/client.ts",
+        "src/routes/purchasing.tsx"
+      ],
+      "functions": [],
+      "entities": [],
+      "business_rules": [
+        {
+          "description": "requires_receipt decide RECEBIMENTO vs CONCLUÍDO",
+          "location": "src/features/purchases/client.ts:217",
+          "confidence": "confirmed"
+        }
+      ],
+      "dependencies": [
+        "recebimento"
+      ],
+      "algorithms": [],
+      "complexity": "medium",
+      "analysis_status": "analyzed"
+    },
+    {
+      "name": "recebimento",
+      "path": "src/features/receipts",
+      "purpose": "V5 — recebimento, parcial por item (M1)",
+      "primary_files": [
+        "src/features/receipts/client.ts",
+        "src/routes/receipt.tsx"
+      ],
+      "functions": [],
+      "entities": [],
+      "business_rules": [
+        {
+          "description": "damaged/mismatch exige descrição e devolve para COMPRA",
+          "location": "src/features/receipts/client.ts:108",
+          "confidence": "confirmed"
+        }
+      ],
+      "dependencies": [],
+      "algorithms": [],
+      "complexity": "medium",
+      "analysis_status": "analyzed"
+    },
+    {
+      "name": "autenticacao-e-papeis",
+      "path": "src/features/auth",
+      "purpose": "Sessão Supabase, papéis, SSO com portal",
+      "primary_files": [
+        "src/features/auth/auth-context.tsx",
+        "src/lib/server-auth.ts",
+        "src/components/access-guard.tsx"
+      ],
+      "functions": [],
+      "entities": [],
+      "business_rules": [
+        {
+          "description": "Token verificado no GoTrue, vai no corpo de POST",
+          "location": "src/lib/server-auth.ts",
+          "confidence": "confirmed"
+        }
+      ],
+      "dependencies": [],
+      "algorithms": [],
+      "complexity": "medium",
+      "analysis_status": "partial"
+    },
+    {
+      "name": "administracao",
+      "path": "src/features/admin",
+      "purpose": "Usuários, papéis, alçadas, departamentos",
+      "primary_files": [
+        "src/features/admin/client.ts",
+        "src/features/admin/server.ts",
+        "src/routes/admin.tsx"
+      ],
+      "functions": [],
+      "entities": [],
+      "business_rules": [],
+      "dependencies": [],
+      "algorithms": [],
+      "complexity": "high",
+      "analysis_status": "analyzed"
+    },
+    {
+      "name": "gestor-departamento",
+      "path": "src/features/gestor",
+      "purpose": "Ciência do gestor (etapa GESTOR)",
+      "primary_files": [
+        "src/features/gestor/api.ts"
+      ],
+      "functions": [],
+      "entities": [],
+      "business_rules": [
+        {
+          "description": "Decide: aprovador designado, admin ou gestor do depto (se sem aprovador)",
+          "location": "src/features/gestor/api.ts",
+          "confidence": "confirmed"
+        }
+      ],
+      "dependencies": [],
+      "algorithms": [],
+      "complexity": "medium",
+      "analysis_status": "analyzed"
+    },
+    {
+      "name": "analytics",
+      "path": "src/features/analytics",
+      "purpose": "Indicadores, SLA, aprovações por nível",
+      "primary_files": [
+        "src/features/analytics/api.ts",
+        "src/features/analytics/approvals-by-level.ts",
+        "src/routes/analytics.tsx"
+      ],
+      "functions": [],
+      "entities": [],
+      "business_rules": [
+        {
+          "description": "STAGE_TARGETS duplica metas do SQL de SLA",
+          "location": "src/features/analytics/api.ts:16",
+          "confidence": "confirmed"
+        }
+      ],
+      "dependencies": [],
+      "algorithms": [],
+      "complexity": "high",
+      "analysis_status": "analyzed"
+    },
+    {
+      "name": "auditoria-e-logs",
+      "path": "src/features/logs",
+      "purpose": "Timeline de auditoria",
+      "primary_files": [
+        "src/lib/audit-actions.ts",
+        "src/features/logs/api.ts",
+        "src/routes/logs.tsx"
+      ],
+      "functions": [],
+      "entities": [],
+      "business_rules": [
+        {
+          "description": "audit-actions.ts é fonte única de rótulos",
+          "location": "src/lib/audit-actions.ts",
+          "confidence": "confirmed"
+        }
+      ],
+      "dependencies": [],
+      "algorithms": [],
+      "complexity": "medium",
+      "analysis_status": "partial"
+    },
+    {
+      "name": "movimentacoes",
+      "path": "src/routes/movimentacoes.tsx",
+      "purpose": "Lista/timeline de tickets do usuário, edição e reenvio",
+      "primary_files": [
+        "src/routes/movimentacoes.tsx"
+      ],
+      "functions": [],
+      "entities": [],
+      "business_rules": [],
+      "dependencies": [],
+      "algorithms": [],
+      "complexity": "high",
+      "analysis_status": "analyzed"
+    },
+    {
+      "name": "estoque-omie",
+      "path": "src/features/omie",
+      "purpose": "Estoque, custo, sugestão de compra, requisição no Omie",
+      "primary_files": [
+        "src/features/omie/api.ts",
+        "src/routes/estoque-omie.tsx",
+        "supabase/functions"
+      ],
+      "functions": [],
+      "entities": [],
+      "business_rules": [
+        {
+          "description": "Omie não distingue sem custo de cmc=0",
+          "location": "src/features/omie/api.ts:190",
+          "confidence": "confirmed"
+        }
+      ],
+      "dependencies": [],
+      "algorithms": [],
+      "complexity": "high",
+      "analysis_status": "partial"
+    },
+    {
+      "name": "whatsapp-sla-links-rapidos",
+      "path": "src/features/whatsapp",
+      "purpose": "Avisos por etapa, SLA, links rápidos",
+      "primary_files": [
+        "src/features/whatsapp/server.ts",
+        "database/035_sla_breach_notifications.sql"
+      ],
+      "functions": [],
+      "entities": [],
+      "business_rules": [
+        {
+          "description": "Aviso SLA: ≤168h além da meta, 1 a cada 20h",
+          "location": "database/035_sla_breach_notifications.sql",
+          "confidence": "confirmed"
+        }
+      ],
+      "dependencies": [],
+      "algorithms": [],
+      "complexity": "high",
+      "analysis_status": "analyzed"
+    },
+    {
+      "name": "pdf",
+      "path": "src/features/pdf",
+      "purpose": "PDF no navegador",
+      "primary_files": [
+        "src/features/pdf/template.ts",
+        "src/features/pdf/client.ts"
+      ],
+      "functions": [],
+      "entities": [],
+      "business_rules": [],
+      "dependencies": [],
+      "algorithms": [],
+      "complexity": "medium",
+      "analysis_status": "analyzed"
+    },
+    {
+      "name": "vpclick",
+      "path": "src/features/vpclick",
+      "purpose": "Espelho de tarefas no VP Click",
+      "primary_files": [
+        "src/features/vpclick/server.ts"
+      ],
+      "functions": [],
+      "entities": [],
+      "business_rules": [],
+      "dependencies": [],
+      "algorithms": [],
+      "complexity": "medium",
+      "analysis_status": "partial"
+    },
+    {
+      "name": "central-eventos",
+      "path": "database/037_central_eventos_outbox.sql",
+      "purpose": "Outbox HMAC para Central de Eventos (modo sombra)",
+      "primary_files": [
+        "database/037_central_eventos_outbox.sql"
+      ],
+      "functions": [],
+      "entities": [],
+      "business_rules": [],
+      "dependencies": [],
+      "algorithms": [],
+      "complexity": "medium",
+      "analysis_status": "partial"
+    },
+    {
+      "name": "deploy-e-build",
+      "path": "scripts/build.mjs",
+      "purpose": "Build e deploy Hostinger",
+      "primary_files": [
+        "scripts/build.mjs",
+        "server.js",
+        ".github/workflows/deploy.yml"
+      ],
+      "functions": [],
+      "entities": [],
+      "business_rules": [],
+      "dependencies": [],
+      "algorithms": [],
+      "complexity": "medium",
+      "analysis_status": "partial"
+    }
+  ]
+}

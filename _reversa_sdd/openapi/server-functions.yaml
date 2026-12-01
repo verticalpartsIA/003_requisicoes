@@ -1,0 +1,951 @@
+# OpenAPI das funções de servidor do VPRequisições (TanStack Start `createServerFn`)
+#
+# Revisão: validadores de gestorApprove/gestorReject e de createProductRequisition conferidos por inteiro. Contagem: 11 com accessToken, 6 com token de link, 25 sem verificação (total 42).
+#
+# Fonte: 16 arquivos `src/features/*/{api,server,quick-link}.ts`, lidos nos trechos de
+# declaração, validador de entrada (zod) e autenticação. Os corpos de resposta NÃO foram
+# lidos por inteiro; aparecem como objeto livre, salvo onde o tipo está declarado.
+#
+# Legenda: 🟢 confirmado no código · 🟡 inferido · 🔴 lacuna.
+#
+# AVISOS (leia antes de usar):
+#  1. 🟡 O app NÃO tem API REST escrita à mão. Cada função é um RPC gerado pelo framework.
+#     O caminho real (`/_serverFn/<id>`) tem um identificador gerado no build; aqui os
+#     caminhos são lógicos (`/_serverFn/<nome>`) e servem só para documentar o contrato.
+#     Não chame estes caminhos diretamente: use as funções importadas no código.
+#  2. 🟡 Convenção do framework: POST envia `{ "data": <entrada> }` no corpo JSON; GET envia
+#     a entrada na query. Confirmar na versão instalada de @tanstack/react-start.
+#  3. 🟢 Todas rodam com a chave service-role (sem RLS). A proteção depende de cada função
+#     verificar quem chama. Veja a marcação `x-auth` de cada operação e `permissions.md`.
+#  4. 🟢 Erros de negócio são `throw new Error("<mensagem em português>")`; chegam ao cliente
+#     como falha do RPC (código HTTP definido pelo framework, 🟡 normalmente 500).
+openapi: 3.0.3
+info:
+  title: VPRequisições — funções de servidor
+  version: "0.0.0-reverse-engineered"
+  description: >
+    Contrato inferido das funções de servidor. Não é uma API pública estável.
+    Documento gerado por engenharia reversa; confira sempre no código.
+servers:
+  - url: https://vprequisicoes.vpsistema.com
+    description: Produção (🟡 domínio visto em DEPLOY_HOSTINGER.md e deploy.yml)
+tags:
+  - name: Requisições
+  - name: Cotação
+  - name: Aprovação
+  - name: Compra
+  - name: Recebimento
+  - name: Gestor
+  - name: Link rápido (público)
+  - name: Quadro de Comando (público)
+  - name: Quadro de Comando (interno)
+  - name: Administração
+  - name: Analytics e logs
+  - name: Omie
+  - name: Notificações
+
+paths:
+  # ───────────────────────── Requisições ─────────────────────────
+  /_serverFn/createProductRequisition:
+    post:
+      tags: [Requisições]
+      summary: Cria requisição de produtos (M1)
+      x-source: src/features/requisitions/api.ts:201
+      x-auth: "🔴 nenhuma verificação; dados do requisitante vêm do corpo"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProductRequisitionInput" }
+      responses:
+        "200": { description: Requisição criada (🟡 retorna ticket e id), content: { application/json: { schema: { $ref: "#/components/schemas/Generico" } } } }
+        default: { $ref: "#/components/responses/ErroDeNegocio" }
+
+  /_serverFn/listProductRequisitions:
+    get:
+      tags: [Requisições]
+      summary: Lista requisições de produtos
+      x-source: src/features/requisitions/api.ts:193
+      x-auth: "🔴 nenhuma verificação"
+      responses:
+        "200": { description: Lista, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Generico" } } } } }
+        default: { $ref: "#/components/responses/ErroDeNegocio" }
+
+  /_serverFn/updateRequisition:
+    post:
+      tags: [Requisições]
+      summary: Edita uma requisição
+      x-source: src/features/requisitions/api.ts:12
+      x-auth: "🔴 nenhuma verificação (permissions.md: permite editar ticket alheio e de qualquer status)"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [requisitionId, title, description, justification, urgency, moduleData, editorName]
+              properties:
+                requisitionId: { type: string }
+                title: { type: string }
+                description: { type: string }
+                justification: { type: string }
+                urgency: { $ref: "#/components/schemas/Urgencia" }
+                desiredDate: { type: string, nullable: true }
+                moduleData: { type: object, additionalProperties: true }
+                editorName: { type: string }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        default: { $ref: "#/components/responses/ErroDeNegocio" }
+
+  /_serverFn/deleteRequisition:
+    post:
+      tags: [Requisições]
+      summary: Exclui requisição (somente admin)
+      x-source: src/features/requisitions/api.ts:130
+      x-auth: "🟢 accessToken verificado no GoTrue + papel admin em user_roles"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [requisitionId, accessToken]
+              properties:
+                requisitionId: { type: string }
+                accessToken: { type: string, minLength: 1 }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        default: { $ref: "#/components/responses/ErroDeNegocio" }
+
+  # ───────────────────────── Cotação ─────────────────────────
+  /_serverFn/listQuotationQueue:
+    get:
+      tags: [Cotação]
+      summary: Fila de cotação
+      x-source: src/features/quotations/api.ts:302
+      x-auth: "🔴 nenhuma verificação"
+      responses:
+        "200": { description: Fila, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Generico" } } } } }
+        default: { $ref: "#/components/responses/ErroDeNegocio" }
+
+  /_serverFn/saveQuotationSuppliers:
+    post:
+      tags: [Cotação]
+      summary: Grava os fornecedores da cotação (1 a 3)
+      x-source: src/features/quotations/api.ts:342
+      x-auth: "🔴 nenhuma verificação"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [requisitionId, suppliers]
+              properties:
+                requisitionId: { type: string, format: uuid }
+                suppliers: { type: array, minItems: 1, maxItems: 3, items: { $ref: "#/components/schemas/Fornecedor" } }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        default: { $ref: "#/components/responses/ErroDeNegocio" }
+
+  /_serverFn/saveQuotationProposals:
+    post:
+      tags: [Cotação]
+      summary: Grava as propostas recebidas
+      x-source: src/features/quotations/api.ts:383
+      x-auth: "🔴 nenhuma verificação"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [quotationId, suppliers]
+              properties:
+                quotationId: { type: string, format: uuid }
+                suppliers: { type: array, minItems: 1, maxItems: 3, items: { $ref: "#/components/schemas/Fornecedor" } }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        default: { $ref: "#/components/responses/ErroDeNegocio" }
+
+  /_serverFn/returnQuotationForInfo:
+    post:
+      tags: [Cotação]
+      summary: Devolve a requisição ao solicitante por falta de informação
+      x-source: src/features/quotations/api.ts:414
+      x-auth: "🔴 nenhuma verificação"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [requisitionId, reason]
+              properties:
+                requisitionId: { type: string, format: uuid }
+                reason: { type: string, minLength: 1, maxLength: 1000 }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        default: { $ref: "#/components/responses/ErroDeNegocio" }
+
+  /_serverFn/finalizeQuotation:
+    post:
+      tags: [Cotação]
+      summary: Finaliza a cotação e escolhe o fornecedor vencedor (define o nível de alçada)
+      x-source: src/features/quotations/api.ts:449
+      x-auth: "🔴 nenhuma verificação"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [requisitionId, quotationId, supplierId, winCriteria]
+              properties:
+                requisitionId: { type: string, format: uuid }
+                quotationId: { type: string, format: uuid }
+                supplierId: { type: string, format: uuid }
+                winCriteria: { type: string, enum: [price, deadline, price_deadline] }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        default: { $ref: "#/components/responses/ErroDeNegocio" }
+
+  # ───────────────────────── Aprovação ─────────────────────────
+  /_serverFn/listPendingApprovals:
+    get:
+      tags: [Aprovação]
+      summary: Aprovações pendentes (requisições em APROVAÇÃO)
+      x-source: src/features/approvals/api.ts:167
+      x-auth: "🔴 nenhuma verificação"
+      responses:
+        "200": { description: Lista, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Generico" } } } } }
+        default: { $ref: "#/components/responses/ErroDeNegocio" }
+
+  /_serverFn/approveRequisition:
+    post:
+      tags: [Aprovação]
+      summary: Aprova uma requisição no nível de alçada
+      x-source: src/features/approvals/api.ts:220
+      x-auth: "🔴 nenhuma verificação de quem decide nem do nível"
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/Decisao" } } }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        default: { $ref: "#/components/responses/ErroDeNegocio" }
+
+  /_serverFn/rejectRequisition:
+    post:
+      tags: [Aprovação]
+      summary: Reprova uma requisição
+      x-source: src/features/approvals/api.ts:260
+      x-auth: "🔴 nenhuma verificação"
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/Decisao" } } }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        default: { $ref: "#/components/responses/ErroDeNegocio" }
+
+  # ───────────────────────── Compra ─────────────────────────
+  /_serverFn/listPendingPurchases:
+    get:
+      tags: [Compra]
+      summary: Compras pendentes
+      x-source: src/features/purchases/api.ts:205
+      x-auth: "🔴 nenhuma verificação"
+      responses:
+        "200": { description: Lista, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Generico" } } } } }
+        default: { $ref: "#/components/responses/ErroDeNegocio" }
+
+  /_serverFn/confirmPurchase:
+    post:
+      tags: [Compra]
+      summary: Confirma a compra
+      x-source: src/features/purchases/api.ts:273
+      x-auth: "🔴 nenhuma verificação"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [requisitionId, approvalId, supplierName, supplierPrice, purchaseOrderNumber, requiresReceipt]
+              properties:
+                requisitionId: { type: string, format: uuid }
+                approvalId: { type: string, format: uuid }
+                supplierName: { type: string, minLength: 1 }
+                supplierPrice: { type: number, minimum: 0 }
+                purchaseOrderNumber: { type: string, minLength: 1 }
+                invoiceNumber: { type: string }
+                paymentMethod: { type: string }
+                notes: { type: string }
+                requiresReceipt: { type: boolean }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        default: { $ref: "#/components/responses/ErroDeNegocio" }
+
+  # ───────────────────────── Recebimento ─────────────────────────
+  /_serverFn/listPendingReceipts:
+    get:
+      tags: [Recebimento]
+      summary: Recebimentos pendentes
+      x-source: src/features/receipts/api.ts:108
+      x-auth: "🔴 nenhuma verificação"
+      responses:
+        "200": { description: Lista, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Generico" } } } } }
+        default: { $ref: "#/components/responses/ErroDeNegocio" }
+
+  /_serverFn/registerReceipt:
+    post:
+      tags: [Recebimento]
+      summary: Registra o recebimento
+      x-source: src/features/receipts/api.ts:161
+      x-auth: "🔴 nenhuma verificação"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [requisitionId, purchaseId, condition]
+              properties:
+                requisitionId: { type: string, format: uuid }
+                purchaseId: { type: string, format: uuid }
+                delivererName: { type: string }
+                carrierCompany: { type: string }
+                condition: { type: string, enum: [ok, damaged, mismatch] }
+                notes: { type: string }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        default: { $ref: "#/components/responses/ErroDeNegocio" }
+
+  # ───────────────────────── Gestor de departamento ─────────────────────────
+  /_serverFn/getManagerScope:
+    post:
+      tags: [Gestor]
+      summary: Escopo do gestor (departamentos que ele gerencia)
+      x-source: src/features/gestor/api.ts:67
+      x-auth: "🟢 accessToken verificado no GoTrue"
+      requestBody: { $ref: "#/components/requestBodies/SoToken" }
+      responses:
+        "200": { description: Escopo, content: { application/json: { schema: { $ref: "#/components/schemas/Generico" } } } }
+        default: { $ref: "#/components/responses/ErroDeNegocio" }
+
+  /_serverFn/listGestorQueue:
+    post:
+      tags: [Gestor]
+      summary: Fila de ciência do gestor
+      x-source: src/features/gestor/api.ts:85
+      x-auth: "🟢 accessToken verificado"
+      requestBody: { $ref: "#/components/requestBodies/SoToken" }
+      responses:
+        "200": { description: Fila, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Generico" } } } } }
+        default: { $ref: "#/components/responses/ErroDeNegocio" }
+
+  /_serverFn/listAllGestorPending:
+    post:
+      tags: [Gestor]
+      summary: Todas as pendências do gestor
+      x-source: src/features/gestor/api.ts:132
+      x-auth: "🟢 accessToken verificado"
+      requestBody: { $ref: "#/components/requestBodies/SoToken" }
+      responses:
+        "200": { description: Pendências, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Generico" } } } } }
+        default: { $ref: "#/components/responses/ErroDeNegocio" }
+
+  /_serverFn/gestorApprove:
+    post:
+      tags: [Gestor]
+      summary: Gestor dá ciência (aprova) na requisição
+      x-source: src/features/gestor/api.ts:237
+      x-auth: "🟢 accessToken verificado + assertCanDecide (aprovador designado, admin ou gestor do departamento)"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [requisitionId, accessToken, gestorName]
+              properties:
+                requisitionId: { type: string, format: uuid }
+                accessToken: { type: string, minLength: 1 }
+                gestorName: { type: string, description: "Nome gravado na auditoria; vem do corpo, não do token" }
+                notes: { type: string, maxLength: 500, default: "" }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        default: { $ref: "#/components/responses/ErroDeNegocio" }
+
+  /_serverFn/gestorReject:
+    post:
+      tags: [Gestor]
+      summary: Gestor reprova a requisição
+      x-source: src/features/gestor/api.ts:275
+      x-auth: "🟢 accessToken verificado + assertCanDecide"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [requisitionId, accessToken, gestorName, reason]
+              properties:
+                requisitionId: { type: string, format: uuid }
+                accessToken: { type: string, minLength: 1 }
+                gestorName: { type: string }
+                reason: { type: string, minLength: 1, maxLength: 500 }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        default: { $ref: "#/components/responses/ErroDeNegocio" }
+
+  # ───────────────────────── Link rápido (público) ─────────────────────────
+  /_serverFn/getQuickApproval:
+    get:
+      tags: [Link rápido (público)]
+      summary: Pré-visualização da aprovação por link (rota /aprovar/{token})
+      x-source: src/features/approvals/quick-link.ts:44
+      x-auth: "🟢 o próprio token (guardado como hash) é a credencial; vale 24 h e é de uso único"
+      parameters:
+        - { name: token, in: query, required: true, schema: { type: string, minLength: 20, maxLength: 200 } }
+      responses:
+        "200":
+          description: Pré-visualização ou motivo da recusa (a resposta é sempre 200; o motivo vem em `status`)
+          content: { application/json: { schema: { $ref: "#/components/schemas/PreviaAprovacaoRapida" } } }
+        default: { $ref: "#/components/responses/ErroDeNegocio" }
+
+  /_serverFn/decideQuickApproval:
+    post:
+      tags: [Link rápido (público)]
+      summary: Decide (aprova/reprova) pelo link; chama o RPC `quick_decide_approval`
+      x-source: src/features/approvals/quick-link.ts:129
+      x-auth: "🟢 token; a regra de negócio e as mensagens de erro vêm da função SQL"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, decision]
+              properties:
+                token: { type: string, minLength: 20, maxLength: 200 }
+                decision: { type: string, enum: [approved, rejected] }
+                notes: { type: string, maxLength: 1000 }
+      responses:
+        "200":
+          description: Decisão aplicada (🟡 campos `message`, `new_status`, `ticket_number` vistos no tratamento da resposta)
+          content: { application/json: { schema: { $ref: "#/components/schemas/Generico" } } }
+        default: { $ref: "#/components/responses/ErroDeNegocio" }
+
+  # ───────────────────────── Quadro de Comando (público) ─────────────────────────
+  /_serverFn/getPedidoPublico:
+    get:
+      tags: [Quadro de Comando (público)]
+      summary: Abre o formulário público do pedido (rota /pedido-comando/{token}); marca como "visualizado" e audita IP e user-agent
+      x-source: src/features/comando/api.ts:83
+      x-auth: "🟢 o token (≥10 caracteres) é a credencial; recusa rascunho e link expirado"
+      parameters:
+        - { name: token, in: query, required: true, schema: { type: string, minLength: 10 } }
+      responses:
+        "200": { description: Pedido e anexos, content: { application/json: { schema: { $ref: "#/components/schemas/Generico" } } } }
+        default: { $ref: "#/components/responses/ErroDeNegocio" }
+
+  /_serverFn/enviarRespostasPublico:
+    post:
+      tags: [Quadro de Comando (público)]
+      summary: Envia as respostas do formulário (recusa se já respondido)
+      x-source: src/features/comando/api.ts:114
+      x-auth: "🟢 token"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, respostas]
+              properties:
+                token: { type: string, minLength: 10 }
+                respostas: { type: object, additionalProperties: true }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        default: { $ref: "#/components/responses/ErroDeNegocio" }
+
+  /_serverFn/uploadAnexoPublico:
+    post:
+      tags: [Quadro de Comando (público)]
+      summary: Envia um anexo em base64 (máximo 10 MB)
+      x-source: src/features/comando/api.ts:152
+      x-auth: "🟢 token"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, secao, fileName, mimeType, base64Content]
+              properties:
+                token: { type: string, minLength: 10 }
+                secao: { type: string, maxLength: 50 }
+                fileName: { type: string, maxLength: 200 }
+                mimeType: { type: string, maxLength: 100 }
+                base64Content: { type: string, description: "Conteúdo em base64; limite de 10 MB depois de decodificado" }
+      responses:
+        "200": { description: Anexo gravado, content: { application/json: { schema: { $ref: "#/components/schemas/Generico" } } } }
+        default: { $ref: "#/components/responses/ErroDeNegocio" }
+
+  /_serverFn/removerAnexoPublico:
+    post:
+      tags: [Quadro de Comando (público)]
+      summary: Remove um anexo do pedido
+      x-source: src/features/comando/api.ts:214
+      x-auth: "🟢 token; só remove anexo do próprio pedido"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, anexoId]
+              properties:
+                token: { type: string, minLength: 10 }
+                anexoId: { type: string }
+      responses:
+        "200": { description: "`{ ok: true }` (também quando o anexo não existe)", content: { application/json: { schema: { type: object, properties: { ok: { type: boolean } } } } } }
+        default: { $ref: "#/components/responses/ErroDeNegocio" }
+
+  # ───────────────────────── Quadro de Comando (interno) ─────────────────────────
+  /_serverFn/enviarWhatsAppComando:
+    post:
+      tags: [Quadro de Comando (interno)]
+      summary: Envia texto livre por WhatsApp (gateway Evolution)
+      x-source: src/features/comando/api.ts:55
+      x-auth: "🔴 nenhuma verificação; destinatário e texto livres"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [telefone, texto]
+              properties:
+                telefone: { type: string, minLength: 8, description: "Só dígitos são usados; até 11 dígitos recebe o prefixo 55" }
+                texto: { type: string, minLength: 1, maxLength: 4000 }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        default: { $ref: "#/components/responses/ErroDeNegocio" }
+
+  # ───────────────────────── Administração ─────────────────────────
+  /_serverFn/setUserActive:
+    post:
+      tags: [Administração]
+      summary: Ativa ou inativa um usuário (bloqueio de 87600 h no Auth)
+      x-source: src/features/admin/server.ts:34
+      x-auth: "🟢 accessToken + papel admin; não permite inativar a si mesmo"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [accessToken, targetUserId, active]
+              properties:
+                accessToken: { type: string, minLength: 1 }
+                targetUserId: { type: string, format: uuid }
+                active: { type: boolean }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        default: { $ref: "#/components/responses/ErroDeNegocio" }
+
+  /_serverFn/deleteUserAccount:
+    post:
+      tags: [Administração]
+      summary: Exclui uma conta de usuário
+      x-source: src/features/admin/server.ts:64
+      x-auth: "🟢 accessToken + papel admin; não permite excluir a si mesmo"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [accessToken, targetUserId]
+              properties:
+                accessToken: { type: string, minLength: 1 }
+                targetUserId: { type: string, format: uuid }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        default: { $ref: "#/components/responses/ErroDeNegocio" }
+
+  # ───────────────────────── Analytics e logs ─────────────────────────
+  /_serverFn/getAnalytics:
+    post:
+      tags: [Analytics e logs]
+      summary: Indicadores da tela Analytics
+      x-source: src/features/analytics/api.ts:261
+      x-auth: "🟢 accessToken verificado (🟡 sem checagem de papel visível nesta leitura)"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [accessToken, period]
+              properties:
+                accessToken: { type: string, minLength: 1 }
+                period: { type: string, enum: ["30d", "3m", "6m", "12m"] }
+                module: { type: string, default: Todos }
+                compare: { type: string, enum: [none, previous_period, same_period_last_year], default: none }
+      responses:
+        "200": { description: AnalyticsPayload, content: { application/json: { schema: { $ref: "#/components/schemas/Generico" } } } }
+        default: { $ref: "#/components/responses/ErroDeNegocio" }
+
+  /_serverFn/getApprovalsByLevel:
+    post:
+      tags: [Analytics e logs]
+      summary: Aprovações por nível no intervalo (datas em fuso de Brasília)
+      x-source: src/features/analytics/api.ts:743
+      x-auth: "🟢 accessToken verificado"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [accessToken, from, to]
+              description: "`from` deve ser menor ou igual a `to`"
+              properties:
+                accessToken: { type: string, minLength: 1 }
+                from: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' }
+                to: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' }
+                module: { type: string, default: Todos }
+      responses:
+        "200": { description: ApprovalsByLevelResult, content: { application/json: { schema: { $ref: "#/components/schemas/Generico" } } } }
+        default: { $ref: "#/components/responses/ErroDeNegocio" }
+
+  /_serverFn/getLogsOverview:
+    post:
+      tags: [Analytics e logs]
+      summary: Visão geral de auditoria (tela Logs)
+      x-source: src/features/logs/api.ts:153
+      x-auth: "🟢 accessToken verificado (🟡 papel conferido na tela, não no servidor, nesta leitura)"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [accessToken]
+              properties:
+                accessToken: { type: string, minLength: 1 }
+                entriesLimit: { type: integer, minimum: 1, maximum: 2000, default: 200 }
+      responses:
+        "200": { description: LogsPayload, content: { application/json: { schema: { $ref: "#/components/schemas/Generico" } } } }
+        default: { $ref: "#/components/responses/ErroDeNegocio" }
+
+  /_serverFn/getDashboardData:
+    get:
+      tags: [Analytics e logs]
+      summary: Dados do painel inicial (CÓDIGO MORTO, nenhuma tela a chama; a tela usa getDashboardDataClient sob RLS)
+      x-source: src/features/dashboard/api.ts:94
+      x-auth: "🔴 nenhuma verificação (código morto; decisão P1: remover ou proteger, ver dashboard/tasks.md T-07)"
+      responses:
+        "200": { description: Dados, content: { application/json: { schema: { $ref: "#/components/schemas/Generico" } } } }
+        default: { $ref: "#/components/responses/ErroDeNegocio" }
+
+  # ───────────────────────── Omie ─────────────────────────
+  /_serverFn/validateOmieOrder:
+    post:
+      tags: [Omie]
+      summary: Valida um pedido de venda no Omie
+      x-source: src/features/omie/api.ts:40
+      x-auth: "🔴 nenhuma verificação"
+      requestBody: { $ref: "#/components/requestBodies/NumeroPedido" }
+      responses:
+        "200": { description: Resultado da validação, content: { application/json: { schema: { $ref: "#/components/schemas/Generico" } } } }
+        default: { $ref: "#/components/responses/ErroDeNegocio" }
+
+  /_serverFn/validateOmieProduct:
+    post:
+      tags: [Omie]
+      summary: Valida um produto no Omie
+      x-source: src/features/omie/api.ts:71
+      x-auth: "🔴 nenhuma verificação"
+      requestBody: { $ref: "#/components/requestBodies/CodigoProduto" }
+      responses:
+        "200": { description: Resultado da validação, content: { application/json: { schema: { $ref: "#/components/schemas/Generico" } } } }
+        default: { $ref: "#/components/responses/ErroDeNegocio" }
+
+  /_serverFn/getOmieStockPosition:
+    post:
+      tags: [Omie]
+      summary: Posição de estoque de um produto (recusa produto inativo)
+      x-source: src/features/omie/api.ts:103
+      x-auth: "🔴 nenhuma verificação"
+      requestBody: { $ref: "#/components/requestBodies/CodigoProduto" }
+      responses:
+        "200": { description: OmieStockPosition, content: { application/json: { schema: { $ref: "#/components/schemas/Generico" } } } }
+        default: { $ref: "#/components/responses/ErroDeNegocio" }
+
+  /_serverFn/getOmieProductCost:
+    post:
+      tags: [Omie]
+      summary: Custo médio de um produto (CMC)
+      x-source: src/features/omie/api.ts:163
+      x-auth: "🔴 nenhuma verificação; expõe custo"
+      requestBody: { $ref: "#/components/requestBodies/CodigoProduto" }
+      responses:
+        "200": { description: OmieProductCost, content: { application/json: { schema: { $ref: "#/components/schemas/Generico" } } } }
+        default: { $ref: "#/components/responses/ErroDeNegocio" }
+
+  /_serverFn/listOmieActiveStock:
+    get:
+      tags: [Omie]
+      summary: Lista o estoque ativo
+      x-source: src/features/omie/api.ts:212
+      x-auth: "🔴 nenhuma verificação"
+      responses:
+        "200": { description: Lista, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Generico" } } } } }
+        default: { $ref: "#/components/responses/ErroDeNegocio" }
+
+  /_serverFn/criarRequisicaoCompraOmie:
+    post:
+      tags: [Omie]
+      summary: Cria requisição de compra no Omie (ESCRITA no ERP)
+      x-source: src/features/omie/api.ts:297
+      x-auth: "🔴 nenhuma verificação; escreve no Omie"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [itens]
+              properties:
+                itens:
+                  type: array
+                  minItems: 1
+                  maxItems: 200
+                  items:
+                    type: object
+                    required: [codigo, descricao, quantidade]
+                    properties:
+                      codigo: { type: string, minLength: 1 }
+                      descricao: { type: string, minLength: 1 }
+                      quantidade: { type: number, exclusiveMinimum: true, minimum: 0 }
+      responses:
+        "200": { description: Resultado (🟡 número da requisição no Omie), content: { application/json: { schema: { $ref: "#/components/schemas/Generico" } } } }
+        default: { $ref: "#/components/responses/ErroDeNegocio" }
+
+  # ───────────────────────── Notificações ─────────────────────────
+  /_serverFn/notifyWhatsappStage:
+    post:
+      tags: [Notificações]
+      summary: Dispara o aviso de WhatsApp de uma etapa do fluxo
+      x-source: src/features/whatsapp/server.ts:270
+      x-auth: "🔴 nenhuma verificação (efeito: mensagens reais)"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [stage, requisitionId, ticketNumber, title, module, requesterName]
+              properties:
+                stage:
+                  type: string
+                  enum:
+                    - LIDER_CIENCIA
+                    - COMPRADOR_COTAR
+                    - APROVACAO_PENDENTE
+                    - COMPRA_APROVADA
+                    - REQUISITANTE_CIENCIA_OK
+                    - REQUISITANTE_REPROVADO_GESTOR
+                    - REQUISITANTE_DEVOLVIDO_INFO
+                    - REQUISITANTE_APROVADO_FINANCEIRO
+                    - REQUISITANTE_REPROVADO_FINANCEIRO
+                    - REQUISITANTE_APROVADO_PARCIAL
+                    - REQUISITANTE_COMPRADO
+                    - EXPEDICAO_RECEBIMENTO
+                requisitionId: { type: string, format: uuid }
+                ticketNumber: { type: string }
+                title: { type: string }
+                module: { type: string }
+                requesterName: { type: string }
+                requesterId: { type: string, format: uuid }
+                requesterDepartment: { type: string }
+                totalValue: { type: number }
+                rejectionReason: { type: string }
+                rejectedItems: { type: array, maxItems: 500, items: { type: string, maxLength: 300 } }
+                approvedCount: { type: integer, minimum: 0 }
+                supplierName: { type: string, maxLength: 200 }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        default: { $ref: "#/components/responses/ErroDeNegocio" }
+
+  /_serverFn/notifyVpClickStage:
+    post:
+      tags: [Notificações]
+      summary: Cria ou atualiza tarefa no VP Click para uma etapa do fluxo
+      x-source: src/features/vpclick/server.ts:284
+      x-auth: "🔴 nenhuma verificação (efeito: tarefas no VP Click)"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [stage, requisitionId, ticketNumber, title, module, requesterName]
+              properties:
+                stage: { type: string, enum: [V1, V2, V3_approved, V3_rejected, V4, V5, GESTOR_URGENT, GESTOR_APPROVED, GESTOR_REJECTED] }
+                requisitionId: { type: string, description: "UUID da requisição (sem validação de formato)" }
+                ticketNumber: { type: string, example: "M1-45685" }
+                title: { type: string }
+                module: { type: string, example: M1 }
+                requesterName: { type: string }
+                requiresReceipt: { type: boolean, default: false, description: "Só V4: a compra exige recebimento (V5)" }
+                requesterId: { type: string, description: "Só GESTOR_URGENT" }
+                requesterDepartment: { type: string, description: "Só GESTOR_URGENT" }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        default: { $ref: "#/components/responses/ErroDeNegocio" }
+
+components:
+  requestBodies:
+    SoToken:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [accessToken]
+            properties:
+              accessToken: { type: string, minLength: 1 }
+    NumeroPedido:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [numeroPedido]
+            properties:
+              numeroPedido: { type: string, minLength: 1 }
+    CodigoProduto:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [codigoProduto]
+            properties:
+              codigoProduto: { type: string, minLength: 1 }
+
+  responses:
+    Ok:
+      description: "Sucesso (🟡 o corpo varia por função; muitas devolvem { ok: true } ou o registro alterado)"
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Generico" }
+    ErroDeNegocio:
+      description: >
+        Falha. A função lança `Error` com mensagem em português; o framework a transforma em
+        resposta de erro (🟡 código e formato definidos pelo TanStack Start, não pelo app).
+        No servidor Node, qualquer exceção fora do handler sai como 500 com a pilha no corpo
+        (deploy-e-build RN-17).
+      content:
+        text/plain:
+          schema: { type: string }
+
+  schemas:
+    Generico:
+      type: object
+      additionalProperties: true
+      description: Corpo não detalhado nesta leitura (🟡). Veja o tipo de retorno no arquivo indicado em `x-source`.
+    Urgencia:
+      type: string
+      enum: [LOW, MEDIUM, HIGH, URGENT]
+    Decisao:
+      type: object
+      required: [approvalId, requisitionId, justification]
+      properties:
+        approvalId: { type: string, format: uuid }
+        requisitionId: { type: string, format: uuid }
+        justification: { type: string, maxLength: 1000 }
+    Fornecedor:
+      type: object
+      required: [name, price, deadline, notes, proposalReceived]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string, minLength: 1 }
+        price: { type: string, description: "Texto (🟡 formato monetário tratado na função)" }
+        deadline: { type: string }
+        notes: { type: string }
+        proposalReceived: { type: boolean }
+    ItemProduto:
+      type: object
+      required: [productName, description, quantity]
+      properties:
+        productCode: { type: string, maxLength: 50, nullable: true }
+        productName: { type: string, minLength: 1, maxLength: 200 }
+        description: { type: string, minLength: 5, maxLength: 1000 }
+        quantity: { type: number, exclusiveMinimum: true, minimum: 0 }
+        technicalSpecs: { type: string, maxLength: 2000, default: "" }
+        brandPreference: { type: string, maxLength: 200, default: "" }
+        modelReference: { type: string, maxLength: 200, default: "" }
+        referenceLinks: { type: array, maxItems: 5, items: { type: string, maxLength: 500 }, default: [] }
+        onlinePurchaseSuggestion: { type: string, maxLength: 1000, default: "" }
+        photoPath: { type: string, nullable: true }
+    ProductRequisitionInput:
+      type: object
+      required: [items, deliveryDeadline, deliveryLocation, urgencyLevel, justification, revenda, requesterName, requesterEmail, requesterDepartment]
+      description: "🟢 Schema completo (src/features/requisitions/api.ts:167-180)"
+      properties:
+        items: { type: array, minItems: 1, items: { $ref: "#/components/schemas/ItemProduto" } }
+        deliveryDeadline: { type: string }
+        deliveryLocation: { type: string, minLength: 1, maxLength: 500 }
+        urgencyLevel: { $ref: "#/components/schemas/Urgencia" }
+        justification: { type: string, minLength: 10, maxLength: 500 }
+        revenda: { type: boolean }
+        pedidoVendaNumero: { type: string, nullable: true }
+        pedidoVendaVendedor: { type: string, nullable: true }
+        requesterName: { type: string }
+        requesterEmail: { type: string }
+        requesterDepartment: { type: string }
+        requesterProfileId: { type: string, nullable: true }
+    PreviaAprovacaoRapida:
+      description: União pelo campo `status`
+      oneOf:
+        - type: object
+          required: [status, message]
+          properties:
+            status: { type: string, enum: [invalid, expired, used, decided, not_pending] }
+            message: { type: string }
+        - type: object
+          required: [status, expiresAt, requisitionId, ticketNumber, title, module, requesterName, totalValue, approvalLevel, itemCount, suppliers]
+          properties:
+            status: { type: string, enum: [ok] }
+            expiresAt: { type: string, format: date-time }
+            requisitionId: { type: string, format: uuid }
+            ticketNumber: { type: string }
+            title: { type: string }
+            module: { type: string }
+            requesterName: { type: string }
+            requesterProfileId: { type: string, nullable: true }
+            justification: { type: string, nullable: true }
+            totalValue: { type: number }
+            approvalLevel: { type: integer }
+            itemCount: { type: integer }
+            suppliers:
+              type: array
+              items:
+                type: object
+                properties:
+                  name: { type: string }
+                  price: { type: number }
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Fora deste arquivo (contratos HTTP de SAÍDA, sem rota no app):
+#  - Central de Eventos: POST HMAC-SHA256 (x-origem, x-timestamp, x-assinatura) feito pelo
+#    pg_cron do banco → _reversa_sdd/central-eventos/design.md ("Contrato de saída").
+#  - Evolution (WhatsApp), Omie, VP Click, Supabase REST/Auth/Storage: chamados pelas
+#    funções acima; contratos pertencem aos sistemas externos.
+# Rotas de PÁGINA (não são API): /aprovar/$token e /pedido-comando/$token (públicas).
+# ─────────────────────────────────────────────────────────────────────────────
