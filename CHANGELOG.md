@@ -7,6 +7,7 @@ os fixes/features mais investigativos linkam para um relatório em
 
 ## 2026-12-04
 
+- experimento(rust): `unitToTotal` (total da linha da cotação) em Rust/WASM pré-compilado e commitado — sem Rust no build da Hostinger, com fallback para JS. Também corrige meio centavo com quantidade fracionada — [relatório](docs/reports/2026-12-04-rust-wasm-quote-total-experimento.md)
 - fix(cotação,M1): M1 com **1 item** e quantidade > 1 gravava o preço digitado como total (M1-000340: 10 × R$ 34,99 → R$ 34,99). O fix de 21/09 só cobria 2+ itens; o fluxo padrão agora também usa "Valor unitário" × quantidade (`src/lib/quote-total.ts`, testado) — [relatório](docs/reports/2026-12-04-m1-item-unico-total-nao-multiplicava.md)
 
 ## 2026-12-01
