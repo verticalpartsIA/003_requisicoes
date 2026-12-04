@@ -5,6 +5,10 @@ linha por entrega — para o contexto completo (logs, causa raiz, decisões),
 os fixes/features mais investigativos linkam para um relatório em
 `docs/reports/`.
 
+## 2026-12-04
+
+- feat(whatsapp): lembrete de ciência e aprovação paradas (`database/040_lembrete_ciencia_aprovacao.sql`, pg_cron a cada 15 min). Pedido do Gelson: o gestor/aprovador lê o aviso e esquece (30 dias: 22 de 63 ciências e 27 de 44 aprovações passaram de 4h). Com 4h parada na etapa GESTOR ou APROVAÇÃO, reenvia a quem decide (mesma regra de destinatário das telas; aprovador ganha link novo de 1 toque, 24h); repete a cada 4h, no máximo 3; só seg–sex 8h–18h; pendências com mais de 7 dias ficam de fora. Chave da Evolution lida do Vault (`evolution_apikey`). Log: `LEMBRETE_CIENCIA`/`LEMBRETE_APROVACAO`.
+
 ## 2026-12-01
 
 - fix(cotação): não era possível salvar 2º/3º fornecedor (M1-000317, M1-000309 — "Campo obrigatório não preenchido"). `syncSuppliers` misturava linhas com `id` (já salvas) e sem `id` (novas) no mesmo `upsert` em lote; o PostgREST enviava `id: null` para as novas → NOT NULL. Agora linhas existentes vão por `upsert` e as novas por `insert`.
