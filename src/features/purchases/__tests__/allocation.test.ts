@@ -147,3 +147,36 @@ describe("toRpcOrders", () => {
     expect(first.items[0].quantity).toBe(0.2);
   });
 });
+
+describe("preço de cada fornecedor (10 rolos: 4 × R$ 5,00 + 6 × R$ 6,00)", () => {
+  const rolos: ApprovedProduct[] = [
+    {
+      itemId: "r",
+      description: "Rolo de fio",
+      productCode: "P9",
+      quantity: 10,
+      price: 50,
+      supplierName: "FORN 1",
+      quotes: [
+        { supplierName: "FORN 1", price: 50 },
+        { supplierName: "forn 2 ", price: 60 },
+      ],
+    },
+  ];
+
+  it("alocar o saldo usa o preço cotado pelo fornecedor de destino", () => {
+    let orders = buildDefaultOrders(rolos);
+    orders = [...orders, emptyOrder("po-2", "FORN 2")];
+    orders = updateLine(orders, "po-1", "r", { quantity: 4 });
+    orders = allocateRemaining(rolos, orders, "r", "po-2");
+    expect(orders[1].lines[0]).toMatchObject({ quantity: 6, unitPrice: 6 });
+    expect(ordersSubtotal(orders)).toBe(56);
+  });
+
+  it("mover a linha troca para o preço do destino; sem cotação, mantém o preço", () => {
+    const base = [...buildDefaultOrders(rolos), emptyOrder("po-2", "FORN 2")];
+    expect(moveLine(base, "po-1", "r", "po-2", rolos)[1].lines[0].unitPrice).toBe(6);
+    const semCotacao = [...buildDefaultOrders(rolos), emptyOrder("po-3", "OUTRO")];
+    expect(moveLine(semCotacao, "po-1", "r", "po-3", rolos)[1].lines[0].unitPrice).toBe(5);
+  });
+});

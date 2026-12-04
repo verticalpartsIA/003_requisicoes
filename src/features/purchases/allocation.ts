@@ -15,6 +15,8 @@ export interface ApprovedProduct {
   /** Total aprovado da linha (valor unitário × quantidade). */
   price: number;
   supplierName: string;
+  /** Propostas do item (total da linha por fornecedor), para repricear ao mover. */
+  quotes?: { supplierName: string; price: number }[];
 }
 
 export interface OrderLine {
@@ -58,6 +60,16 @@ export function approvedUnitPrice(item: ApprovedProduct): number {
 
 export function approvedTotal(items: ApprovedProduct[]): number {
   return round2(items.reduce((sum, item) => sum + item.price, 0));
+}
+
+/** Preço unitário que o fornecedor cotou para o item; null se não cotou. */
+export function quotedUnitPrice(item: ApprovedProduct, supplierName: string): number | null {
+  const key = supplierName.trim().toLowerCase();
+  if (!key || !(item.quantity > 0)) return null;
+  const quote = item.quotes?.find(
+    (q) => q.supplierName.trim().toLowerCase() === key && q.price > 0,
+  );
+  return quote ? round4(quote.price / item.quantity) : null;
 }
 
 export function emptyOrder(key: string, supplierName = ""): DraftOrder {
@@ -151,17 +163,23 @@ export function removeLine(orders: DraftOrder[], orderKey: string, itemId: strin
   );
 }
 
-/** Move a linha inteira (quantidade e preço unitário) para outro pedido. */
+/** Move a linha para outro pedido; o preço passa a ser o cotado pelo destino (se houver). */
 export function moveLine(
   orders: DraftOrder[],
   fromKey: string,
   itemId: string,
   toKey: string,
+  items: ApprovedProduct[] = [],
 ): DraftOrder[] {
   if (fromKey === toKey) return orders;
   const line = orders.find((o) => o.key === fromKey)?.lines.find((l) => l.itemId === itemId);
   if (!line) return orders;
-  return addToOrder(removeLine(orders, fromKey, itemId), toKey, line);
+  // Cada fornecedor tem o seu preço: se o destino cotou o item, usa o dele.
+  const item = items.find((i) => i.itemId === itemId);
+  const dest = orders.find((o) => o.key === toKey);
+  const price = item && dest ? quotedUnitPrice(item, dest.supplierName) : null;
+  const moved = price != null ? { ...line, unitPrice: price } : line;
+  return addToOrder(removeLine(orders, fromKey, itemId), toKey, moved);
 }
 
 export function updateLine(
@@ -188,12 +206,13 @@ export function allocateRemaining(
   if (!item) return orders;
   const balance = itemBalances(items, orders).find((b) => b.itemId === itemId);
   if (!balance || balance.remaining <= EPS) return orders;
+  const dest = orders.find((o) => o.key === orderKey);
   return addToOrder(orders, orderKey, {
     itemId,
     description: item.description,
     productCode: item.productCode,
     quantity: balance.remaining,
-    unitPrice: approvedUnitPrice(item),
+    unitPrice: (dest ? quotedUnitPrice(item, dest.supplierName) : null) ?? approvedUnitPrice(item),
   });
 }
 

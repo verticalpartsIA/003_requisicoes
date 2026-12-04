@@ -7,6 +7,7 @@ os fixes/features mais investigativos linkam para um relatório em
 
 ## 2026-12-04
 
+- feat(compra): cada fornecedor com o seu preço — ao mover ou alocar o saldo de um item para outro pedido, o preço unitário passa a ser o que o fornecedor de destino cotou para aquele item (antes levava o preço do fornecedor de origem). Ex.: 10 rolos = 4 × R$ 5,00 + 6 × R$ 6,00 = R$ 56,00. Compra acima do aprovado continua bloqueada.
 - fix(compra): quantidade fracionária dividida entre fornecedores (0,3 − 0,1 = 0,19999…) era recusada pela `confirm_purchase_orders` por comparação exata; o payload agora arredonda a 6 casas (achado do Codex no PR 139, sem mudar a migração).
 
 ## 2026-12-01
