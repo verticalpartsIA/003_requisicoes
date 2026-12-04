@@ -49,6 +49,7 @@ export interface ItemBalance {
 
 const EPS = 1e-9;
 const round2 = (n: number) => Math.round(n * 100) / 100;
+const round6 = (n: number) => Math.round(n * 1000000) / 1000000;
 const round4 = (n: number) => Math.round(n * 10000) / 10000;
 
 export function approvedUnitPrice(item: ApprovedProduct): number {
@@ -260,7 +261,8 @@ export function toRpcOrders(orders: DraftOrder[]) {
     notes: order.notes.trim(),
     items: order.lines.map((line) => ({
       requisition_item_id: line.itemId,
-      quantity: line.quantity,
+      // Arredonda para o banco comparar a soma exata (0.3 - 0.1 = 0.19999999999999998).
+      quantity: round6(line.quantity),
       unit_price: line.unitPrice,
     })),
   }));

@@ -139,4 +139,11 @@ describe("toRpcOrders", () => {
     });
     expect(first.items[0]).toEqual({ requisition_item_id: "a", quantity: 400, unit_price: 1.172 });
   });
+
+  it("normaliza quantidades fracionárias para o banco somar exato", () => {
+    const orders = filled();
+    orders[0].lines[0].quantity = 0.3 - 0.1;
+    const [first] = toRpcOrders(orders);
+    expect(first.items[0].quantity).toBe(0.2);
+  });
 });
