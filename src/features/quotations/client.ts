@@ -337,10 +337,25 @@ async function syncSuppliers(quotationId: string, suppliers: SupplierEntry[]) {
     return row;
   });
 
-  // Upsert sem SELECT para não depender de policy de SELECT encadeada
-  const { error: upsertError } = await supabaseBrowser.from("quotation_suppliers").upsert(payload);
+  // Linhas com e sem `id` NÃO podem ir no mesmo upsert em lote: o PostgREST usa a
+  // união das colunas e envia `id: null` para as linhas novas → violação NOT NULL
+  // ("Campo obrigatório não preenchido") ao adicionar 2º/3º fornecedor.
+  const existingRows = payload.filter((row) => row.id);
+  const newRows = payload.filter((row) => !row.id);
 
-  if (upsertError) throw new Error(friendlySupabaseError(upsertError));
+  // Sem SELECT encadeado para não depender de policy de SELECT
+  if (existingRows.length > 0) {
+    const { error: upsertError } = await supabaseBrowser
+      .from("quotation_suppliers")
+      .upsert(existingRows);
+    if (upsertError) throw new Error(friendlySupabaseError(upsertError));
+  }
+  if (newRows.length > 0) {
+    const { error: insertError } = await supabaseBrowser
+      .from("quotation_suppliers")
+      .insert(newRows);
+    if (insertError) throw new Error(friendlySupabaseError(insertError));
+  }
 
   // SELECT separado para buscar os fornecedores salvos com seus IDs
   const { data, error: fetchError } = await supabaseBrowser
