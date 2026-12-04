@@ -141,6 +141,9 @@ function PurchasingPage() {
       quantity: i.quantity ?? 1,
       price: i.price,
       supplierName: i.supplierName,
+      quotes: (item.suppliers || [])
+        .filter((s) => s.itemId === i.itemId)
+        .map((s) => ({ supplierName: s.name, price: s.price })),
     }));
   };
 

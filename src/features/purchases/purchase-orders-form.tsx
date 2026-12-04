@@ -221,7 +221,7 @@ export function PurchaseOrdersForm({ items, orders, onChange }: Props) {
                         <Select
                           value=""
                           onValueChange={(to) =>
-                            onChange(moveLine(orders, order.key, line.itemId, to))
+                            onChange(moveLine(orders, order.key, line.itemId, to, items))
                           }
                         >
                           <SelectTrigger className="h-8 w-[88px] text-xs" aria-label="Mover item">

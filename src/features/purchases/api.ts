@@ -36,6 +36,7 @@ interface SupplierRow {
   id: string;
   quotation_id: string;
   supplier_name: string;
+  item_id?: string | null;
   price: number | null;
   deadline: string | null;
   notes: string | null;
@@ -50,6 +51,8 @@ interface PurchaseRow {
 
 interface SupplierQuote {
   name: string;
+  /** requisition_items.id da proposta (M1); null em módulos sem itens. */
+  itemId?: string | null;
   price: number;
   deadline: string;
   notes: string;
@@ -170,6 +173,7 @@ function mapPurchaseItem(
       : "Aprovado recentemente",
     suppliers: suppliers.map((supplier) => ({
       name: supplier.supplier_name,
+      itemId: supplier.item_id ?? null,
       price: supplier.price || 0,
       deadline: supplier.deadline || "—",
       notes: supplier.notes || "",
@@ -229,7 +233,7 @@ export const listPendingPurchases = createServerFn({ method: "GET" }).handler(as
     quotationIds.length === 0
       ? { data: [] as SupplierRow[] }
       : await supabaseRest<SupplierRow[]>(
-          `quotation_suppliers?select=id,quotation_id,supplier_name,price,deadline,notes,is_winner&` +
+          `quotation_suppliers?select=id,quotation_id,item_id,supplier_name,price,deadline,notes,is_winner&` +
             `quotation_id=in.(${quotationIds.join(",")})`,
         );
   const purchasesResponse =

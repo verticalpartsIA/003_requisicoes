@@ -70,7 +70,7 @@ export async function listPendingPurchasesClient() {
       ? { data: [], error: null }
       : await supabaseBrowser
           .from("quotation_suppliers")
-          .select("quotation_id,supplier_name,price,deadline,notes,is_winner")
+          .select("quotation_id,item_id,supplier_name,price,deadline,notes,is_winner")
           .in("quotation_id", quotationIds);
   if (suppliersError) throw suppliersError;
 
@@ -164,6 +164,7 @@ export async function listPendingPurchasesClient() {
           : "Aprovado recentemente",
         suppliers: quotationSuppliers.map((supplier) => ({
           name: supplier.supplier_name,
+          itemId: supplier.item_id ?? null,
           price: supplier.price || 0,
           deadline: supplier.deadline || "—",
           notes: supplier.notes || "",
