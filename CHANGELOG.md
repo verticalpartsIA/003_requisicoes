@@ -7,6 +7,7 @@ os fixes/features mais investigativos linkam para um relatório em
 
 ## 2026-12-04
 
+- feat(whatsapp): lembrete de ciência e aprovação paradas (`database/040_lembrete_ciencia_aprovacao.sql`, pg_cron a cada 15 min). Pedido do Gelson: o gestor/aprovador lê o aviso e esquece (30 dias: 22 de 63 ciências e 27 de 44 aprovações passaram de 4h). Com 4h parada na etapa GESTOR ou APROVAÇÃO, reenvia a quem decide (mesma regra de destinatário das telas; aprovador ganha link novo de 1 toque, 24h); repete a cada 4h, no máximo 3; só seg–sex 8h–18h; pendências com mais de 7 dias ficam de fora. Chave da Evolution lida do Vault (`evolution_apikey`). Log: `LEMBRETE_CIENCIA`/`LEMBRETE_APROVACAO`.
 - feat(compra): cada fornecedor com o seu preço — ao mover ou alocar o saldo de um item para outro pedido, o preço unitário passa a ser o que o fornecedor de destino cotou para aquele item (antes levava o preço do fornecedor de origem). Ex.: 10 rolos = 4 × R$ 5,00 + 6 × R$ 6,00 = R$ 56,00. Compra acima do aprovado continua bloqueada.
 - fix(compra): quantidade fracionária dividida entre fornecedores (0,3 − 0,1 = 0,19999…) era recusada pela `confirm_purchase_orders` por comparação exata; o payload agora arredonda a 6 casas (achado do Codex no PR 139, sem mudar a migração).
 
