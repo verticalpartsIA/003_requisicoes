@@ -5,6 +5,10 @@ linha por entrega — para o contexto completo (logs, causa raiz, decisões),
 os fixes/features mais investigativos linkam para um relatório em
 `docs/reports/`.
 
+## 2026-12-04
+
+- fix(cotação,M1): M1 com **1 item** e quantidade > 1 gravava o preço digitado como total (M1-000340: 10 × R$ 34,99 → R$ 34,99). O fix de 21/09 só cobria 2+ itens; o fluxo padrão agora também usa "Valor unitário" × quantidade (`src/lib/quote-total.ts`, testado) — [relatório](docs/reports/2026-12-04-m1-item-unico-total-nao-multiplicava.md)
+
 ## 2026-12-01
 
 - fix(cotação): não era possível salvar 2º/3º fornecedor (M1-000317, M1-000309 — "Campo obrigatório não preenchido"). `syncSuppliers` misturava linhas com `id` (já salvas) e sem `id` (novas) no mesmo `upsert` em lote; o PostgREST enviava `id: null` para as novas → NOT NULL. Agora linhas existentes vão por `upsert` e as novas por `insert`.
