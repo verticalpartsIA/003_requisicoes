@@ -5,6 +5,10 @@ linha por entrega — para o contexto completo (logs, causa raiz, decisões),
 os fixes/features mais investigativos linkam para um relatório em
 `docs/reports/`.
 
+## 2026-12-04
+
+- perf(pdf): a geração do PDF esperava 300 ms fixos "para as imagens carregarem" mesmo sem imagem (≈ metade do tempo de um PDF só de texto). Agora `waitForImages` retorna na hora sem `<img>` pendente e, com imagens, espera o `load`/`error` de cada uma (teto 3 s). Medido em Chromium headless: 547 → ~230 ms (1 item), 583 → ~275 ms (15 itens); com imagem lenta, igual a antes.
+
 ## 2026-12-01
 
 - fix(cotação): não era possível salvar 2º/3º fornecedor (M1-000317, M1-000309 — "Campo obrigatório não preenchido"). `syncSuppliers` misturava linhas com `id` (já salvas) e sem `id` (novas) no mesmo `upsert` em lote; o PostgREST enviava `id: null` para as novas → NOT NULL. Agora linhas existentes vão por `upsert` e as novas por `insert`.

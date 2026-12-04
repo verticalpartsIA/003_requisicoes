@@ -1,5 +1,6 @@
 import { supabaseBrowser } from "@/lib/supabase-browser";
 import { buildHtml, type BuildInput } from "./template";
+import { waitForImages } from "./wait-for-images";
 
 const PDF_BUCKET = "requisition-pdfs";
 const IMAGE_BUCKET = "travel-docs";
@@ -142,8 +143,8 @@ export async function renderHtmlToPdfBlob(html: string): Promise<Blob> {
       if (doc.readyState === "complete") resolve();
       else iframe.addEventListener("load", () => resolve(), { once: true });
     });
-    // Pequena espera para imagens (URLs assinadas) terminarem de carregar.
-    await new Promise((r) => setTimeout(r, 300));
+    // Imagens (URLs assinadas) terminam de carregar; sem imagens não espera nada.
+    await waitForImages(doc);
 
     // Renderiza como uma única imagem (altura ajustada ao conteúdo) em vez de usar
     // a paginação automática do jsPDF, que corta blocos com fundo colorido no meio
