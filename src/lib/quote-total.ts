@@ -8,6 +8,8 @@
  *  sem ela o total fica igual ao unitário (M1-000340: 10 × R$ 34,99 saía como
  *  R$ 34,99). */
 
+import { QUOTE_TOTAL_WASM_BASE64 } from "@/lib/quote-total-wasm.generated";
+
 const round = (n: number, decimals: number) => {
   const f = 10 ** decimals;
   return Math.round((n + Number.EPSILON) * f) / f;
@@ -26,9 +28,45 @@ export function singleItemQuantity(
   return Number.isFinite(qty) && qty > 0 ? qty : 1;
 }
 
+type LineTotalFn = (unitCents: bigint, qtyMilli: bigint) => bigint;
+
+/** Carrega o cálculo em Rust (WASM, rust/quote-total). Síncrono — o módulo tem
+ *  ~1,7 KB. Qualquer falha (sem WebAssembly, CSP, BigInt) devolve null e o
+ *  chamador cai no cálculo em JS, então o WASM nunca derruba a cotação. */
+let wasmFn: LineTotalFn | null | undefined;
+function loadWasm(): LineTotalFn | null {
+  if (wasmFn !== undefined) return wasmFn;
+  try {
+    const bin =
+      typeof Buffer !== "undefined"
+        ? Buffer.from(QUOTE_TOTAL_WASM_BASE64, "base64")
+        : Uint8Array.from(atob(QUOTE_TOTAL_WASM_BASE64), (c) => c.charCodeAt(0));
+    const inst = new WebAssembly.Instance(new WebAssembly.Module(bin));
+    wasmFn = inst.exports.line_total as LineTotalFn;
+  } catch (err) {
+    console.warn("[quote-total] WASM indisponível, usando JS:", err);
+    wasmFn = null;
+  }
+  return wasmFn;
+}
+
 /** Unitário digitado (número) → total da linha, em centavos. */
 export function unitToTotal(unit: number | null, quantity: number): number | null {
   if (unit == null) return null;
+  const qty = quantity > 0 ? quantity : 1;
+  const fn = loadWasm();
+  if (fn) {
+    const unitCents = Math.round(unit * 100);
+    const qtyMilli = Math.round(qty * 1000);
+    if (Number.isSafeInteger(unitCents) && Number.isSafeInteger(qtyMilli)) {
+      return Number(fn(BigInt(unitCents), BigInt(qtyMilli))) / 100;
+    }
+  }
+  return unitToTotalJs(unit, qty);
+}
+
+/** Implementação em JS — fallback e referência para o teste de paridade. */
+export function unitToTotalJs(unit: number, quantity: number): number {
   return round(unit * (quantity > 0 ? quantity : 1), 2);
 }
 
