@@ -71,6 +71,7 @@ import {
 } from "@/features/quotations/client";
 import { useAuth } from "@/features/auth/auth-context";
 import { parseBRLNumber } from "@/lib/number";
+import { formatBRL, singleItemQuantity, totalToUnitText, unitToTotal } from "@/lib/quote-total";
 import { describeOutlier, findPriceOutliers } from "@/features/quotations/price-outlier";
 import { getM5SummaryItems } from "@/lib/m5-freight-summary";
 
@@ -272,6 +273,21 @@ function QuotingPage() {
       )
     : 0;
 
+  // Fluxo padrão (1 preço por fornecedor): o campo é o UNITÁRIO; o banco guarda
+  // o TOTAL (unitário × quantidade do item único do M1). Ver lib/quote-total.
+  const stdQty = selectedItem
+    ? singleItemQuantity(selectedItem.module, selectedItem.moduleData)
+    : 1;
+  const suppliersToPersist = (list: SupplierEntry[]): SupplierEntry[] =>
+    stdQty > 1
+      ? list.map((sp) => {
+          const total = unitToTotal(parseBRLNumber(sp.price), stdQty);
+          return { ...sp, price: total == null ? "" : String(total) };
+        })
+      : list;
+  const suppliersFromPersisted = (list: SupplierEntry[], qty: number): SupplierEntry[] =>
+    qty > 1 ? list.map((sp) => ({ ...sp, price: totalToUnitText(sp.price, qty) })) : list;
+
   const openQuotation = (item: QuotationQueueItem) => {
     if (item.module === "M2") {
       // Viagem: 1 fornecedor por item (voo/hotel/carro), sem comparação —
@@ -346,8 +362,10 @@ function QuotingPage() {
       return;
     }
 
-    setSelectedItem(item);
-    setSuppliers(item.suppliers.length > 0 ? item.suppliers : [createEmptySupplier()]);
+    const qty = singleItemQuantity(item.module, item.moduleData);
+    const unitItem = { ...item, suppliers: suppliersFromPersisted(item.suppliers, qty) };
+    setSelectedItem(unitItem);
+    setSuppliers(unitItem.suppliers.length > 0 ? unitItem.suppliers : [createEmptySupplier()]);
     setPhase(getInitialPhase(item));
     const selectedWinnerIndex = item.suppliers.findIndex((supplier) => supplier.isWinner);
     setWinnerIndex(selectedWinnerIndex >= 0 ? selectedWinnerIndex : null);
@@ -441,7 +459,11 @@ function QuotingPage() {
     setIsSaving(true);
 
     try {
-      const result = await saveQuotationSuppliersClient(selectedItem.requisitionId, suppliers);
+      const saved = await saveQuotationSuppliersClient(
+        selectedItem.requisitionId,
+        suppliersToPersist(suppliers),
+      );
+      const result = { ...saved, suppliers: suppliersFromPersisted(saved.suppliers, stdQty) };
 
       setSuppliers(result.suppliers);
       setSelectedItem((current) =>
@@ -478,7 +500,11 @@ function QuotingPage() {
     setIsSaving(true);
 
     try {
-      const result = await saveQuotationProposalsClient(selectedItem.quotationId, suppliers);
+      const saved = await saveQuotationProposalsClient(
+        selectedItem.quotationId,
+        suppliersToPersist(suppliers),
+      );
+      const result = { ...saved, suppliers: suppliersFromPersisted(saved.suppliers, stdQty) };
 
       setSuppliers(result.suppliers);
       setSelectedItem((current) =>
@@ -539,7 +565,7 @@ function QuotingPage() {
         title: selectedItem.title,
         module: selectedItem.module,
         requesterName: "",
-        totalValue: parseBRLNumber(winner.price) ?? 0,
+        totalValue: unitToTotal(parseBRLNumber(winner.price), stdQty) ?? 0,
       }).catch(console.warn);
       closeDialog();
       setQueue(await listQuotationQueueClient());
@@ -1157,12 +1183,24 @@ function QuotingPage() {
                       {supplier.proposalReceived && (
                         <div className="grid grid-cols-2 gap-3">
                           <div className="space-y-1">
-                            <Label className="text-xs">Preço (R$)</Label>
+                            <Label className="text-xs">
+                              {stdQty > 1 ? "Valor unitário (R$)" : "Preço (R$)"}
+                            </Label>
                             <Input
                               placeholder="0,00"
                               value={supplier.price}
                               onChange={(e) => updateSupplier(index, "price", e.target.value)}
                             />
+                            {stdQty > 1 && (parseBRLNumber(supplier.price) ?? 0) > 0 && (
+                              <p className="text-xs text-muted-foreground">
+                                {stdQty} × {formatBRL(parseBRLNumber(supplier.price) ?? 0)} ={" "}
+                                <strong className="text-foreground">
+                                  {formatBRL(
+                                    unitToTotal(parseBRLNumber(supplier.price), stdQty) ?? 0,
+                                  )}
+                                </strong>
+                              </p>
+                            )}
                           </div>
                           <div className="space-y-1">
                             <Label className="text-xs">Prazo de Entrega</Label>
@@ -1245,7 +1283,10 @@ function QuotingPage() {
                               </p>
                               <div className="flex gap-4 mt-1 text-xs text-muted-foreground">
                                 <span className="flex items-center gap-1">
-                                  <DollarSign className="h-3 w-3" /> R$ {supplier.price || "0,00"}
+                                  <DollarSign className="h-3 w-3" />{" "}
+                                  {stdQty > 1
+                                    ? `${formatBRL(parseBRLNumber(supplier.price) ?? 0)} un. → total ${formatBRL(unitToTotal(parseBRLNumber(supplier.price), stdQty) ?? 0)}`
+                                    : `R$ ${supplier.price || "0,00"}`}
                                 </span>
                                 <span className="flex items-center gap-1">
                                   <Clock className="h-3 w-3" /> {supplier.deadline || "—"}
@@ -1309,7 +1350,11 @@ function QuotingPage() {
                 <div className="text-sm text-muted-foreground space-y-1">
                   <p>
                     Valor:{" "}
-                    <strong className="text-foreground">R$ {suppliers[winnerIndex].price}</strong>
+                    <strong className="text-foreground">
+                      {stdQty > 1
+                        ? `${formatBRL(unitToTotal(parseBRLNumber(suppliers[winnerIndex].price), stdQty) ?? 0)} (${stdQty} × ${formatBRL(parseBRLNumber(suppliers[winnerIndex].price) ?? 0)})`
+                        : `R$ ${suppliers[winnerIndex].price}`}
+                    </strong>
                   </p>
                   <p>
                     Prazo:{" "}
