@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   Outlet,
   Link,
@@ -7,6 +7,7 @@ import {
   HeadContent,
   Scripts,
   useRouterState,
+  useNavigate,
 } from "@tanstack/react-router";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/app-sidebar";
@@ -14,6 +15,8 @@ import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider, useAuth } from "@/features/auth/auth-context";
 import { startVersionCheck } from "@/lib/version-check";
 import { trackEnter, trackExit } from "@/lib/track-activity";
+import { PortalRedirect, useRestoreReturnTo } from "@/features/auth/portal-redirect";
+import { signedOutAction } from "@/lib/portal-login";
 
 import appCss from "../styles.css?url";
 
@@ -110,6 +113,9 @@ function ProtectedApp() {
     select: (state) => state.location.href,
   });
 
+  // Lido no primeiro render, antes de qualquer navegação interna descartar o hash.
+  const [initialHash] = useState(() => (typeof window === "undefined" ? "" : window.location.hash));
+
   const [bootVideoEnded, setBootVideoEnded] = useState(false);
   useEffect(() => {
     const fallback = setTimeout(() => setBootVideoEnded(true), 12000);
@@ -130,6 +136,13 @@ function ProtectedApp() {
     window.addEventListener("pagehide", handlePageHide);
     return () => window.removeEventListener("pagehide", handlePageHide);
   }, [userEmail, userName]);
+
+  const navigate = useNavigate();
+  const openHref = useCallback(
+    (href: string) => void navigate({ href, replace: true }),
+    [navigate],
+  );
+  useRestoreReturnTo(!isLoading && bootVideoEnded && !!session, currentPath, openHref);
 
   if (isLoading || !bootVideoEnded) {
     return (
@@ -165,8 +178,16 @@ function ProtectedApp() {
     currentPath.startsWith("/pedido-comando/") ||
     currentPath.startsWith("/aprovar/");
 
-  if (!session && !isPublicRoute) {
-    return <Navigate to="/login" search={{ redirect: currentHref }} />;
+  // Sem sessão: em produção a entrada é pelo portal; o formulário de senha
+  // só existe em desenvolvimento.
+  if (!session && (!isPublicRoute || currentPath === "/login")) {
+    const action = signedOutAction({ isDev: import.meta.env.DEV, hash: initialHash });
+    if (action !== "password-form") {
+      return <PortalRedirect returnTo={currentHref} ssoError={action === "sso-error"} />;
+    }
+    if (currentPath !== "/login") {
+      return <Navigate to="/login" search={{ redirect: currentHref }} />;
+    }
   }
 
   if (session && currentPath === "/login") {
