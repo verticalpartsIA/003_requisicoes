@@ -18,8 +18,12 @@
 --     vira 'expirado' — lembrete velho não serve e o link rápido é de 24h.
 --   * Até 3 tentativas por mensagem; depois 'erro'.
 --
--- O aviso de SLA (035) continua no caminho antigo (pg_net) até decisão à parte.
--- O segredo 'evolution_apikey' do Vault deixa de ser usado por esta rotina.
+-- O aviso de SLA ao requisitante (035) passa pela mesma fila (Gelson, 07/12/2026:
+-- "Confirmo religar com 035"); a chave da Evolution que estava embutida na
+-- função sai do banco. Como agora a mensagem chega de verdade, o 035 passa a
+-- respeitar o horário comercial (seg–sex 8h–18h): o cron de 4 em 4h também
+-- roda às 21h, 1h e 5h de Brasília e mandaria WhatsApp de madrugada.
+-- O segredo 'evolution_apikey' do Vault deixa de ser usado.
 
 create table if not exists public.whatsapp_outbox (
   id               bigserial primary key,
@@ -268,6 +272,55 @@ $$;
 
 revoke all on function private.pending_reminders_check() from public;
 grant execute on function private.pending_reminders_check() to postgres;
+
+-- ─── 035 (SLA) passa a gravar na fila ────────────────────────────────────────
+
+create or replace function private.sla_check_and_notify()
+returns void
+language plpgsql
+security definer
+set search_path = public, private
+as $$
+declare
+  local_now timestamp := now() at time zone 'America/Sao_Paulo';
+  rec record;
+  base_url text := 'https://vprequisicoes.vpsistema.com';
+  digits text;
+  msg text;
+begin
+  -- Horário comercial: seg (1) a sex (5), 8h às 17h59 de Brasília. Fora dele o
+  -- aviso fica para a próxima rodada útil (sla_notifications não é tocado).
+  if extract(isodow from local_now) > 5
+     or extract(hour from local_now) < 8
+     or extract(hour from local_now) >= 18 then
+    return;
+  end if;
+
+  for rec in select * from private.sla_active_breaches() loop
+    digits := regexp_replace(coalesce(rec.whatsapp_number, ''), '\D', '', 'g');
+
+    msg := format(
+      E'⏰ Sua requisição *%s* está vencida na etapa atual (%s).\n\n%s\n\nJá são %s horas nessa etapa (meta: %sh) — vale a pena acompanhar.\n\n🔗 Acompanhar: %s/',
+      rec.ticket_number, rec.stage, rec.title, rec.hours_elapsed, rec.target_hours, base_url
+    );
+
+    if digits = '' then
+      insert into public.whatsapp_notification_log (stage, requisition_id, ticket_number, recipient_number, status)
+      values ('REQUISITANTE_SLA_VENCIDO', rec.requisition_id, rec.ticket_number, '', 'skipped_no_number');
+    else
+      insert into public.whatsapp_outbox (stage, requisition_id, ticket_number, recipient_number, text)
+      values ('REQUISITANTE_SLA_VENCIDO', rec.requisition_id, rec.ticket_number, digits, msg);
+    end if;
+
+    insert into public.sla_notifications (requisition_id, stage, last_notified_at)
+    values (rec.requisition_id, rec.stage, now())
+    on conflict (requisition_id, stage) do update set last_notified_at = excluded.last_notified_at;
+  end loop;
+end;
+$$;
+
+revoke all on function private.sla_check_and_notify() from public;
+grant execute on function private.sla_check_and_notify() to postgres;
 
 -- ─── Acerto do que não saiu (04–07/12/2026) ─────────────────────────────────
 -- Nenhum lembrete chegou: o log passa a dizer isso e a contagem recomeça,
