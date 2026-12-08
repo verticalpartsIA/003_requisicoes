@@ -5,6 +5,10 @@ linha por entrega — para o contexto completo (logs, causa raiz, decisões),
 os fixes/features mais investigativos linkam para um relatório em
 `docs/reports/`.
 
+## 2026-12-07
+
+- fix(whatsapp): os lembretes da `040` nunca chegaram — o banco do Supabase não alcança a Evolution do VPS (toda chamada do `pg_net` esgota o tempo de conexão, nenhum pedido chega ao VPS) e a 040 gravava `sent` sem olhar a resposta (11 "enviados" de 04 a 07/12, nenhum entregue). `database/041_lembrete_fila_vps.sql`: o banco continua decidindo quem lembrar e quando, mas grava em `whatsapp_outbox`; o serviço `vpreq-lembretes` no VPS pega a fila a cada minuto (`outbox_claim`), envia pela Evolution local e devolve o resultado (`outbox_result`), que grava o log com o status real (`sent` + `http_status` ou `error` + `error_detail`); até 3 tentativas; o que passa de 2h na fila expira. Os 11 registros antigos viram `error` e a contagem de lembretes recomeça. O aviso de SLA ao requisitante (035), que tinha o mesmo defeito, passa pela mesma fila, sem a chave da Evolution embutida na função, e agora só envia seg–sex 8h–18h (o cron de 4/4h também rodava às 21h, 1h e 5h).
+
 ## 2026-12-04
 
 - perf(pdf): a geração do PDF esperava 300 ms fixos "para as imagens carregarem" mesmo sem imagem (≈ metade do tempo de um PDF só de texto). Agora `waitForImages` retorna na hora sem `<img>` pendente e, com imagens, espera o `load`/`error` de cada uma (teto 3 s). Medido em Chromium headless: 547 → ~230 ms (1 item), 583 → ~275 ms (15 itens); com imagem lenta, igual a antes.
