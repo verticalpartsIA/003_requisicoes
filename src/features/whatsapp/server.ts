@@ -23,6 +23,7 @@ import {
 import { getApprovalLevelForValue, DEFAULT_TIER_THRESHOLDS } from "@/lib/approval";
 import { buildPartialApprovalMessage } from "@/features/whatsapp/partial-approval";
 import { buildReturnedForInfoMessage } from "@/features/whatsapp/returned-for-info";
+import { uniqueNumbers } from "@/features/whatsapp/numbers";
 import {
   createApprovalQuickLink,
   QUICK_LINK_TTL_HOURS,
@@ -165,13 +166,26 @@ async function resolveLiderUserIds(
   return [];
 }
 
+/** Números que recebem os avisos destes perfis: o próprio número + os
+ *  encaminhamentos ativos (043 — ex.: Almoxarifado → Franklin e Tiago; Talita →
+ *  aparelho da Andreia), sem repetir número. Se a função do banco falhar, cai
+ *  no número do próprio perfil — o aviso nunca deixa de sair por causa disso. */
 async function getWhatsappNumbers(userIds: string[]): Promise<string[]> {
   if (!userIds.length) return [];
+  try {
+    const resp = await supabaseRest<{ numero: string | null }[]>("rpc/whatsapp_destinos", {
+      method: "POST",
+      body: { p_ids: userIds },
+    });
+    return uniqueNumbers((resp.data ?? []).map((r) => r.numero));
+  } catch (err) {
+    console.warn("[whatsapp] encaminhamento indisponível, usando só o número do perfil", err);
+  }
   const ids = userIds.map((id) => `"${id}"`).join(",");
   const resp = await supabaseRest<{ whatsapp_number: string | null }[]>(
     `profiles?select=whatsapp_number&id=in.(${ids})`,
   );
-  return (resp.data ?? []).map((r) => r.whatsapp_number).filter((n): n is string => !!n);
+  return uniqueNumbers((resp.data ?? []).map((r) => r.whatsapp_number));
 }
 
 /** Como getWhatsappNumbers, mas mantém o vínculo usuário → número (o link de
@@ -209,11 +223,12 @@ async function sendToAll(
   text: string,
   ctx: { stage: string; requisitionId: string; ticketNumber: string },
 ): Promise<void> {
-  if (!numbers.length) {
+  const unique = uniqueNumbers(numbers);
+  if (!unique.length) {
     await logAttempt({ ...ctx, recipientNumber: "", status: "skipped_no_number" });
     return;
   }
-  await Promise.all(numbers.map((n) => sendWhatsappText(n, text, ctx)));
+  await Promise.all(unique.map((n) => sendWhatsappText(n, text, ctx)));
 }
 
 /** Perfil do solicitante gravado na própria requisição (o front nem sempre o
