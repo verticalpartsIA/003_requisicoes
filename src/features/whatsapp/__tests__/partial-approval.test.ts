@@ -14,7 +14,7 @@ describe("buildPartialApprovalMessage", () => {
       rejectedItems: ["[VP-1] TECLADO — qtd. 2"],
       rejectionReason: "Já temos em estoque",
     });
-    expect(text).toContain("*M1-000182* foi aprovada *parcialmente*");
+    expect(text).toContain("Seu pedido *M1-000182* foi aprovado *parcialmente*");
     expect(text).toContain("3 de 4 itens seguem para compra");
     expect(text).toContain("❌ Itens reprovados (1):\n• [VP-1] TECLADO — qtd. 2");
     expect(text).toContain("Motivo: Já temos em estoque");
