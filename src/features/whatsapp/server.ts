@@ -16,6 +16,10 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { supabaseRest } from "@/lib/supabase-rest";
+import {
+  buildPurchaseApprovedMessage,
+  type ApprovedItem,
+} from "@/features/whatsapp/approved-purchase";
 import { getApprovalLevelForValue, DEFAULT_TIER_THRESHOLDS } from "@/lib/approval";
 import { buildPartialApprovalMessage } from "@/features/whatsapp/partial-approval";
 import { buildReturnedForInfoMessage } from "@/features/whatsapp/returned-for-info";
@@ -225,6 +229,35 @@ async function resolveRequesterProfileId(requisitionId: string): Promise<string 
   }
 }
 
+/** Itens aprovados da última aprovação da requisição (M1/M2). Módulos de item único devolvem lista vazia. */
+async function resolveApprovedItems(requisitionId: string): Promise<ApprovedItem[]> {
+  type Row = {
+    item_type: string | null;
+    supplier_name: string | null;
+    requisition_items: {
+      description: string | null;
+      product_code: string | null;
+      quantity: number | null;
+    } | null;
+  };
+  const ap = await supabaseRest<{ id: string }[]>(
+    `approvals?select=id&requisition_id=eq.${requisitionId}&order=created_at.desc&limit=1`,
+  );
+  const approvalId = ap.data?.[0]?.id;
+  if (!approvalId) return [];
+  const resp = await supabaseRest<Row[]>(
+    `approval_items?select=item_type,supplier_name,requisition_items(description,product_code,quantity)` +
+      `&approval_id=eq.${approvalId}&decision=eq.approved&order=created_at`,
+  );
+  return (resp.data ?? []).map((r) => ({
+    productCode: r.requisition_items?.product_code,
+    description: r.requisition_items?.description,
+    quantity: r.requisition_items?.quantity,
+    itemType: r.item_type,
+    supplierName: r.supplier_name,
+  }));
+}
+
 async function getTierThresholds() {
   const resp = await supabaseRest<{ key: string; value: string }[]>(
     `settings?select=key,value&key=in.(tier1_max,tier2_max)`,
@@ -265,6 +298,8 @@ const notifySchema = z.object({
   rejectedItems: z.array(z.string().max(300)).max(500).optional(),
   approvedCount: z.number().int().nonnegative().optional(),
   supplierName: z.string().max(200).optional(),
+  /** APROVACAO_PENDENTE: false na correção de preço — o assunto fica entre comprador e aprovador (Gelson 13/12/2026). */
+  notifyRequester: z.boolean().optional(),
 });
 
 export const notifyWhatsappStage = createServerFn({ method: "POST" })
@@ -282,6 +317,7 @@ export const notifyWhatsappStage = createServerFn({ method: "POST" })
       rejectionReason,
       rejectedItems,
       approvedCount,
+      notifyRequester,
       supplierName,
     } = data;
     const base = vpreqBaseUrl();
@@ -352,19 +388,25 @@ export const notifyWhatsappStage = createServerFn({ method: "POST" })
           await logAttempt({ ...ctx, recipientNumber: "", status: "skipped_no_number" });
         }
 
-        const reqId = requesterId ?? (await resolveRequesterProfileId(requisitionId));
-        const own = await getWhatsappNumbers(reqId ? [reqId] : []);
-        await sendToAll(
-          own,
-          `Sua requisição *${ticketNumber}* foi cotada e está aguardando aprovação financeira.\n\n${title}`,
-          { ...ctx, stage: "REQUISITANTE_COTADO" },
-        );
+        if (notifyRequester !== false) {
+          const reqId = requesterId ?? (await resolveRequesterProfileId(requisitionId));
+          const own = await getWhatsappNumbers(reqId ? [reqId] : []);
+          await sendToAll(
+            own,
+            `Sua requisição *${ticketNumber}* foi cotada e está aguardando aprovação.\n\n${title}`,
+            { ...ctx, stage: "REQUISITANTE_COTADO" },
+          );
+        }
       } else if (stage === "COMPRA_APROVADA") {
         const userIds = await getUserIdsByRole("comprador");
         const numbers = await getWhatsappNumbers(userIds);
-        const text =
-          `Tem compra aprovada pra você fazer: pedido *${ticketNumber}*\n\n` +
-          `${title} já foi aprovado pelo gestor de alçada.\n\n🔗 Comprar: ${base}/purchasing`;
+        const text = buildPurchaseApprovedMessage({
+          ticketNumber,
+          title,
+          requesterName,
+          items: await resolveApprovedItems(requisitionId),
+          baseUrl: base,
+        });
         await sendToAll(numbers, text, ctx);
       } else if (stage === "REQUISITANTE_CIENCIA_OK") {
         const numbers = await getWhatsappNumbers(requesterId ? [requesterId] : []);
@@ -390,12 +432,12 @@ export const notifyWhatsappStage = createServerFn({ method: "POST" })
         await sendToAll(numbers, text, ctx);
       } else if (stage === "REQUISITANTE_APROVADO_FINANCEIRO") {
         const numbers = await getWhatsappNumbers(requesterId ? [requesterId] : []);
-        const text = `Sua requisição *${ticketNumber}* foi aprovada pelo financeiro e aguarda compra.\n\n${title}`;
+        const text = `Seu pedido *${ticketNumber}* foi aprovado. ✅\n\n${title}`;
         await sendToAll(numbers, text, ctx);
       } else if (stage === "REQUISITANTE_REPROVADO_FINANCEIRO") {
         const numbers = await getWhatsappNumbers(requesterId ? [requesterId] : []);
         const text =
-          `Sua requisição *${ticketNumber}* foi reprovada pelo financeiro.\n\n${title}\n\n` +
+          `Seu pedido *${ticketNumber}* foi reprovado.\n\n${title}\n\n` +
           `Motivo: ${rejectionReason || "não informado"}\n\n` +
           `Se for o caso de ajustar alguma pendência, você pode editar e reenviar.`;
         await sendToAll(numbers, text, ctx);

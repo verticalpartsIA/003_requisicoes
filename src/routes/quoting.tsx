@@ -254,6 +254,7 @@ function QuotingPage() {
         title: correctItem.title,
         module: correctItem.module,
         requesterName: "",
+        notifyRequester: false,
         totalValue: newTotal,
       }).catch(console.warn);
       closeCorrectDialog();

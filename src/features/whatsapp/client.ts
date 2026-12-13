@@ -42,6 +42,8 @@ export interface WhatsappNotifyInput {
   approvedCount?: number;
   /** EXPEDICAO_RECEBIMENTO: fornecedor de quem o material chegou. */
   supplierName?: string;
+  /** APROVACAO_PENDENTE: false na correção de preço (não avisa o requisitante). */
+  notifyRequester?: boolean;
 }
 
 export async function notifyWhatsappClient(input: WhatsappNotifyInput): Promise<void> {

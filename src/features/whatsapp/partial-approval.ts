@@ -28,7 +28,7 @@ export function buildPartialApprovalMessage({
   if (hidden > 0) listed.push(`• +${hidden} outro(s)`);
 
   return (
-    `Sua requisição *${ticketNumber}* foi aprovada *parcialmente* pelo financeiro: ` +
+    `Seu pedido *${ticketNumber}* foi aprovado *parcialmente*: ` +
     `${approvedCount} de ${total} ${total === 1 ? "item segue" : "itens seguem"} para compra.\n\n` +
     `${title}\n\n` +
     `❌ Itens reprovados (${rejectedItems.length}):\n${listed.join("\n")}\n\n` +
