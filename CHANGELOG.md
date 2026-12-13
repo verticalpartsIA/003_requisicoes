@@ -5,6 +5,11 @@ linha por entrega — para o contexto completo (logs, causa raiz, decisões),
 os fixes/features mais investigativos linkam para um relatório em
 `docs/reports/`.
 
+## 2026-12-13
+
+- fix(whatsapp): lembretes de ciência/aprovação e aviso de prazo vencido ao requisitante não saem mais em feriado (pedido do Gelson). `database/042_feriados_lembretes.sql`: tabela `public.feriados` (semeada com as 39 datas 2026–2028 do `calendario_feriados` do VP HUB, mesma fonte do gi-avisos: `ativo` e `bloqueia_envio`) e `public.feriados_sincronizar(jsonb)` (só service_role; lista vazia ou inválida não apaga nada); `pending_reminders_check` e `sla_check_and_notify` retornam em feriado — o que vencer no feriado sai às 8h do próximo dia útil. O serviço `vpreq-lembretes` (VPS) relê o HUB na partida e a cada 6h e atualiza a cópia; se falhar, vale a última. As metas de prazo (horas) não mudam.
+- chore(dados): "Tem compra aprovada" passa a ir só para quem compra no VPRequisições (Andreia/Talita — mesmo WhatsApp): removido o papel `comprador` de dois administradores (decisão do Gelson; acesso inalterado, admin vê tudo). Feito direto no banco, sem migração.
+
 ## 2026-12-07
 
 - fix(whatsapp): os lembretes da `040` nunca chegaram — o banco do Supabase não alcança a Evolution do VPS (toda chamada do `pg_net` esgota o tempo de conexão, nenhum pedido chega ao VPS) e a 040 gravava `sent` sem olhar a resposta (11 "enviados" de 04 a 07/12, nenhum entregue). `database/041_lembrete_fila_vps.sql`: o banco continua decidindo quem lembrar e quando, mas grava em `whatsapp_outbox`; o serviço `vpreq-lembretes` no VPS pega a fila a cada minuto (`outbox_claim`), envia pela Evolution local e devolve o resultado (`outbox_result`), que grava o log com o status real (`sent` + `http_status` ou `error` + `error_detail`); até 3 tentativas; o que passa de 2h na fila expira. Os 11 registros antigos viram `error` e a contagem de lembretes recomeça. O aviso de SLA ao requisitante (035), que tinha o mesmo defeito, passa pela mesma fila, sem a chave da Evolution embutida na função, e agora só envia seg–sex 8h–18h (o cron de 4/4h também rodava às 21h, 1h e 5h).
